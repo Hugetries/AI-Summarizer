@@ -1,6 +1,6 @@
-# Lecture Notes
+# AI Summarizer
 
-A personal app that records lectures and turns them into notes, summaries,
+Lecture Notes – a personal app that records lectures and turns them into notes, summaries,
 flashcards and a quiz – on an Android phone and a Windows laptop, fully offline.
 
 - **Speech → text:** [Whisper](https://github.com/SYSTRAN/faster-whisper) runs on the laptop (NVIDIA GPU if available).
