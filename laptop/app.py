@@ -1222,11 +1222,25 @@ def search():
         name = (info["title"] + " " + info.get("subject", "")).lower()
         if all(w in name for w in words):
             results.append(dict(base, time=0, text="(lecture title / subject matches)"))
-        for t, text in info.get("transcript", []):
-            if all(w in text.lower() for w in words):
-                results.append(dict(base, time=t, text=text))
-                if len(results) >= 200:
-                    return jsonify({"results": results})
+        lines = info.get("transcript", [])
+        for i, (t, text) in enumerate(lines):
+            here = text.lower()
+            if all(w in here for w in words):
+                found = text
+            else:
+                # Whisper splits speech into short lines, so "project | manager" can
+                # be cut in two. Also look at this line + the next one together
+                # (unless the next line matches on its own – it'll be found next).
+                after = lines[i + 1][1] if i + 1 < len(lines) else ""
+                both = here + " " + after.lower()
+                if not after or all(w in after.lower() for w in words) or not all(w in both for w in words):
+                    continue
+                if not any(w in here for w in words):
+                    continue
+                found = text + " " + after
+            results.append(dict(base, time=t, text=found))
+            if len(results) >= 200:
+                return jsonify({"results": results})
     return jsonify({"results": results})
 
 
