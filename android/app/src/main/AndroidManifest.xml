@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The app's "ID card": what it is called, what it's allowed to do, and its screens.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Permissions (what the app is allowed to do) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />           <!-- use the microphone -->
+    <uses-permission android:name="android.permission.INTERNET" />               <!-- talk to the laptop over WiFi -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />     <!-- keep recording with the screen off -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />    <!-- show "Recording…" notification -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />              <!-- stop the phone fully sleeping mid-lecture -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" /> <!-- keep background sync after a restart -->
+
+    <!-- usesCleartextTraffic: allows plain http to the laptop on your own WiFi -->
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true"
+        android:allowBackup="true">
+
+        <!-- Screen 1: record button + list of lectures -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Screen 2: the notes of one lecture -->
+        <activity android:name=".NotesActivity" android:exported="false" />
+
+        <!-- Screen 3: everything about one subject -->
+        <activity android:name=".SubjectActivity" android:exported="false" />
+
+        <!-- Screen 4: flashcard quiz -->
+        <activity android:name=".QuizActivity" android:exported="false" />
+
+        <!-- Runs in the background while recording (even with the screen off) -->
+        <service
+            android:name=".RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- Background sync: sends recordings + fetches summaries while the app is closed -->
+        <service
+            android:name=".SyncJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true" />
+    </application>
+</manifest>

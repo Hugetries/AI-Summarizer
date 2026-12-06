@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_background">#E5484D</color>
+    <color name="red">#E5484D</color>
+    <color name="dark">#17181C</color>
+    <color name="grey_text">#6B7280</color>
+    <color name="page">#F6F7F9</color>
+    <color name="accent">#4F46E5</color>
+    <color name="border">#E4E6EB</color>
+</resources>

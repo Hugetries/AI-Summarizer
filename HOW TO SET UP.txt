@@ -1,0 +1,185 @@
+LECTURE NOTES – SETUP GUIDE
+===========================
+
+This folder has two parts:
+  laptop/    the "brain" – runs on your Windows laptop (Whisper + summary)
+  android/   the phone app – you build it once with Android Studio
+
+
+PART 1 – LAPTOP (about 10 minutes, once)
+----------------------------------------
+1. Install Python from https://www.python.org/downloads/
+   IMPORTANT: on the first install screen, tick "Add Python to PATH".
+
+2. Put the LectureNotes folder somewhere permanent, e.g. Documents.
+   (Not Downloads, and don't move it later – or redo step 3.)
+
+3. In the "laptop" folder, double-click  "Create desktop icon (run once).bat"
+   A red "Lecture Notes" icon appears on your Desktop and in the Start menu.
+   Tip: right-click it -> "Pin to taskbar".
+
+4. In the "laptop" folder, double-click  "Allow phone to connect (run once).bat"
+   and click Yes. This lets your phone through the Windows Firewall.
+
+5. Click the Lecture Notes icon.
+   - The first time, it installs what it needs (needs internet, a few minutes).
+   - The first lecture also downloads the Whisper model (~500 MB, once only).
+   - After that, everything works offline.
+
+
+DAILY USE ON THE LAPTOP
+-----------------------
+- Click the Lecture Notes icon. It opens in its own window with a menu on the left:
+    Record    record with the laptop microphone (with live transcript)
+    Lectures  all lectures, search, filter by subject
+    Subjects  one page per subject
+    Quiz      flashcard practice
+    Settings  phone connection address, storage
+- The "brain" runs in a small minimized window on the taskbar called
+  "Lecture Notes - keep open". To stop everything, close THAT window.
+- Closing the app window only hides the page – the brain keeps running so
+  your phone can still send recordings. Click the icon again to reopen it.
+
+
+PART 2 – PHONE APP (about 20 minutes, once – and again after each update)
+-------------------------------------------------------------------------
+1. Install Android Studio (free): https://developer.android.com/studio
+2. Android Studio -> Open -> choose the "android" folder. Wait for "Gradle sync".
+3. Build -> Build App Bundle(s) / APK(s) -> Build APK(s) -> click "locate".
+4. Send app-debug.apk to your phone (WhatsApp / Drive / USB) and tap it to install.
+   (Allow "Install unknown apps" if asked.)
+5. Open the app and allow the microphone and notifications.
+   The app has three tabs at the bottom: Record · Lectures · Study.
+
+6. PAIR THE PHONE (once): on the laptop go to Settings -> "Pair a phone".
+   A 6-digit code appears. On the phone, tap "Not paired – tap here to pair"
+   (or ⋮ -> Pair with laptop) and type the code.
+
+
+SECURITY
+--------
+- Only this laptop and the phones you paired can use Lecture Notes. Anyone else
+  on the same WiFi is refused – they can't see, record, change or delete anything.
+- A pairing code works once, for 5 minutes, and stops after 5 wrong tries.
+- Lost or changed your phone? Laptop -> Settings -> Paired phones -> Remove.
+- The page itself only opens on the laptop (not from other computers).
+- Note: the connection uses plain http. On WiFi you don't trust (e.g. public WiFi),
+  someone could in theory read traffic, so prefer your home WiFi or your own
+  phone hotspot.
+
+
+WHAT IT CAN DO
+--------------
+Recording
+- Record on the phone or the laptop (only one at a time). Lock the phone screen if you like.
+- Give each lecture a name, a SUBJECT (e.g. Database) and the LANGUAGE
+  (Auto / English / Bahasa Melayu).
+- Laptop off? The phone keeps recordings and sends them by itself later –
+  even if the app is closed. You get a notification when a summary is ready.
+
+Reading
+- Summary, "lecturer said important", keywords. Filler like "okay so basically, um"
+  is trimmed from the notes, and "table"/"tables" count as one keyword.
+- TOPICS: the lecture split into parts, each with its own mini-summary.
+- FLASHCARDS: made from sentences like "X is defined as…", "X means…",
+  "X refers to…", "X ialah…". Tap a card to see the answer.
+- ★ HIGHLIGHTS: star any sentence to keep it in "My highlights".
+- SEARCH all lectures (on the phone it works offline).
+- Filter by subject.
+- 📚 SUBJECT OVERVIEW: pick a subject -> "Overview": all its lectures, main
+  keywords, everything flagged important, your highlights and topics in one page.
+
+Studying
+- 🧠 QUIZ: flashcards one by one. "✓ I knew it" -> it comes back in 1 day, then
+  3 days, 1 week, 2 weeks, 1 month. "✗ Not yet" -> it comes back at the end of
+  the quiz and again soon. Quiz one subject or everything.
+  (The phone quiz works offline and keeps its own progress, separate from the laptop's.)
+
+Slides, PDF and Word (laptop)
+  Record page -> "Upload a recording, video, slides, PDF or Word".
+  .pptx / .pdf / .docx are read straight away (no waiting) and get a summary,
+  topics and SUGGESTED flashcards – shown as "Slide 12" / "Page 3" instead of a time.
+  Old .ppt / .doc: open in PowerPoint/Word, Save As .pptx/.docx (or PDF) first.
+  Scanned PDFs (pictures of pages) have no text inside, so they can't be read.
+  Give it the same subject as the lecture so its cards join that subject's quiz.
+
+Flashcards
+  Suggested cards only join your quiz after you press Keep (or Edit & keep).
+  Hover any line (Summary, Topics, Transcript) and click the card button
+  to turn it into your own flashcard. Your cards are never changed when the
+  summary is made again.
+
+Adding material for the quiz (laptop)
+  Quiz page or a Subject page -> "Add material": pick the subject, drop in
+  recordings, videos, PowerPoint, PDF or Word. Each subject page keeps them on
+  shelves: Recordings, Videos, Slides, PDF & Word. Tick "Put all its suggested
+  flashcards in my quiz straight away" to skip checking them one by one.
+
+The app learns from your corrections
+  Fix a misheard word in a transcript (hover a line -> pencil). The app remembers
+  the fix for that subject: the same mistake is fixed in the rest of the lecture,
+  Whisper is told to expect the right word next time, and future lectures of that
+  subject are fixed automatically. See / remove learned fixes in Settings.
+
+Saving space
+  Settings -> "Keep only the sound of videos" (on by default): after a video is
+  transcribed, only its sound is kept (470 MB -> about 25 MB). "Shrink now" does
+  the same for videos you added before.
+
+Backup
+  Settings -> "Download backup": one small .zip with all notes, transcripts,
+  flashcards, quiz progress, slides and learned corrections (no recordings).
+  "Restore..." puts it back – lectures you already have are never overwritten.
+
+Revision sheet (laptop)
+  Subjects -> pick a subject -> "Revision sheet". One printable page with the key
+  terms, your flashcards (the ones you don't know yet first, red edge) and the key
+  points of every lecture. "Hide answers" turns it into a test sheet.
+  Print / Save as PDF to take it with you.
+
+Live transcript (laptop only)
+- While recording on the laptop, the words appear about every 15 seconds.
+  It's a quick preview made by a small fast model; the full, more accurate
+  transcript is still made from the whole recording afterwards.
+  Untick "Show live transcript" if you don't want it.
+
+Changing
+- Rename a lecture or change its subject.
+- Fix a Whisper mistake in the transcript – the summary updates by itself.
+- Re-do a lecture in another language.
+- Delete a lecture, or just its recording to save space.
+- Storage: "Free up space" deletes all finished recordings (notes are kept),
+  or tick "Delete recordings automatically".
+
+Sharing
+- Laptop: ⬇ Download (text file) or 🖨 PDF (choose "Save as PDF").
+- Phone: ⋮ -> Share (WhatsApp, Gmail, Drive…) or ⋮ -> Save as PDF.
+
+(Changes like stars, fixes and renames are made by the laptop, so on the phone
+ they need the laptop to be connected. Reading and searching work anywhere.)
+
+
+IF THE PHONE SAYS "LAPTOP NOT FOUND"
+------------------------------------
+The phone's status line says why. Most common fixes:
+- Run "Allow phone to connect (run once).bat" again.
+- Make sure the laptop app is running and both are on the same WiFi.
+- University/hostel WiFi often blocks devices from seeing each other –
+  connect the laptop to your phone's hotspot instead.
+- Phone app: ⋮ -> "Laptop address" and type the address shown on the
+  laptop under Settings -> Phone connection (e.g. 192.168.1.5).
+
+
+USING YOUR NVIDIA GRAPHICS CARD (much faster)
+---------------------------------------------
+Open Command Prompt and run once:
+    python -m pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*
+Restart the app. The "keep open" window says "Using: NVIDIA graphics card (fast)".
+
+
+SETTINGS (laptop/app.py, near the top)
+--------------------------------------
+WHISPER_MODEL = "small"     tiny/base = faster, medium = more accurate (slower)
+                            (with the graphics card working, "medium" is a good choice)
+SUMMARY_SENTENCES = None    how long each summary is (None = grows with the lecture)
+Words that mark "important" sentences: IMPORTANT_WORDS in laptop/lecture_summarizer.py

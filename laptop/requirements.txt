@@ -1,0 +1,6 @@
+flask
+faster-whisper
+numpy
+python-pptx
+pypdf
+python-docx

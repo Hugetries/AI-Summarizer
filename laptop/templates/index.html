@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<!--
+  LECTURE NOTES – laptop interface
+  Left: navigation (Record · Lectures · Subjects · Quiz · Settings)
+  Right: the page you picked. The browser's Back button works between pages.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture Notes</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --border: #e4e6eb; --line: #eef0f3;
+    --text: #17181c; --muted: #6b7280; --faint: #9ca3af;
+    --accent: #4f46e5; --accent-soft: #eef2ff;
+    --rec: #e5484d; --rec-soft: #fdecec;
+    --ok: #15803d; --ok-soft: #e8f6ec; --warn: #a16207; --warn-soft: #fdf6e3;
+    --danger: #dc2626; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg);
+         color: var(--text); font-size: 14px; }
+  a { color: inherit; text-decoration: none; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
+          stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .hidden { display: none !important; }
+
+  /* ---------- layout ---------- */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--panel); border-right: 1px solid var(--border);
+             display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; font-weight: 700; font-size: 15px; }
+  .brand .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--rec); color: #fff;
+                 display: grid; place-items: center; }
+  .nav { padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .nav a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px;
+           color: #3f4350; font-weight: 500; }
+  .nav a:hover { background: #f3f4f6; }
+  .nav a.on { background: var(--accent-soft); color: var(--accent); }
+  .nav .count { margin-left: auto; font-size: 11px; background: var(--warn-soft); color: var(--warn);
+                padding: 1px 7px; border-radius: 10px; }
+  .sidebar-foot { margin-top: auto; padding: 14px 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .rec-pill { display: none; align-items: center; gap: 8px; margin: 10px; padding: 9px 12px; border-radius: 8px;
+              background: var(--rec-soft); color: var(--rec); font-weight: 600; cursor: pointer; }
+  .rec-pill.show { display: flex; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .content { flex: 1; min-width: 0; }
+  .page { max-width: 900px; margin: 0 auto; padding: 28px 32px 60px; }
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .page-head h1 { font-size: 22px; margin: 0 0 4px; }
+  .crumb { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .crumb a:hover { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 760px) {
+    .app { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; overflow-x: auto; }
+    .brand { padding: 12px; } .brand span { display: none; }
+    .nav { flex-direction: row; padding: 6px; } .nav a span.label { display: none; }
+    .sidebar-foot { display: none; }
+    .page { padding: 18px 14px 50px; }
+  }
+
+  /* ---------- building blocks ---------- */
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+  .panel + .panel { margin-top: 16px; }
+  .panel-pad { padding: 20px; }
+  .panel-title { font-weight: 600; font-size: 15px; margin: 0 0 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-weight: 500; padding: 8px 14px;
+         border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: #f3f4f6; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { color: var(--danger); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; font-weight: 600; color: #4b5060; }
+  input[type=text], input[type=search], select, textarea {
+    font: inherit; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); width: 100%; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .grid3 { display: grid; grid-template-columns: 1.4fr 1fr 0.8fr; gap: 12px; }
+  @media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 6px;
+         background: var(--accent-soft); color: var(--accent); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 3px 9px;
+          border-radius: 20px; white-space: nowrap; background: var(--warn-soft); color: var(--warn); }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.err { background: #fde8e8; color: var(--danger); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+  .empty svg.i { width: 34px; height: 34px; color: var(--faint); margin-bottom: 8px; }
+  .bar { height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); transition: width .5s; }
+
+  /* ---------- record page ---------- */
+  .recorder { text-align: center; padding: 34px 20px 28px; }
+  .rec-btn { width: 112px; height: 112px; border-radius: 50%; border: none; background: var(--rec); color: #fff;
+             cursor: pointer; display: inline-grid; place-items: center; box-shadow: 0 6px 18px rgba(229,72,77,.35);
+             transition: transform .1s; }
+  .rec-btn:hover { transform: scale(1.03); }
+  .rec-btn svg.i { width: 40px; height: 40px; stroke-width: 1.6; }
+  .rec-btn.stop { background: var(--text); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .rec-btn.stop .sq { width: 34px; height: 34px; background: #fff; border-radius: 6px; }
+  .rec-btn:disabled { background: #c9ccd3; box-shadow: none; cursor: not-allowed; }
+  .rec-time { font-size: 38px; font-weight: 300; font-variant-numeric: tabular-nums; margin-top: 16px; }
+  .rec-hint { color: var(--muted); margin-top: 8px; min-height: 20px; }
+  .rec-actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+  .live { margin-top: 16px; }
+  .live-box { background: #fafbfc; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; max-height: 240px;
+              overflow-y: auto; line-height: 1.6; font-size: 14.5px; text-align: left; }
+  .live-box .t { color: var(--faint); font-size: 12px; margin-right: 8px; font-variant-numeric: tabular-nums; }
+  .switch { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: #4b5060; cursor: pointer; }
+
+  /* ---------- lists ---------- */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar .search { flex: 1; min-width: 220px; position: relative; }
+  .toolbar .search svg.i { position: absolute; left: 11px; top: 10px; color: var(--faint); }
+  .toolbar .search input { padding-left: 36px; }
+  .toolbar select { width: auto; min-width: 170px; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: #fafbfc; }
+  .row .main { flex: 1; min-width: 0; }
+  .row .title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row .bar { margin-top: 7px; max-width: 260px; }
+  mark { background: #fff1a8; border-radius: 3px; padding: 0 1px; }
+
+  /* ---------- lecture page ---------- */
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .menu { position: relative; }
+  .menu-list { position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--border);
+               border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.1); min-width: 230px; padding: 5px; z-index: 20; }
+  .menu-list button { display: flex; width: 100%; align-items: center; gap: 9px; text-align: left; border: none; background: none;
+                      font: inherit; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: var(--text); }
+  .menu-list button:hover { background: #f3f4f6; }
+  .menu-list button.danger { color: var(--danger); }
+  .menu-list hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); padding: 0 12px; }
+  .tab { border: none; background: none; font: inherit; font-weight: 500; color: var(--muted); padding: 12px 12px;
+         cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab.on { color: var(--text); border-bottom-color: var(--accent); }
+  .tab .n { font-size: 11px; color: var(--faint); margin-left: 3px; }
+  .section { margin-bottom: 22px; }
+  .section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+  .chips span { display: inline-block; background: #f3f4f6; padding: 4px 10px; border-radius: 6px; margin: 0 6px 6px 0; font-size: 13px; }
+  .sent { display: flex; gap: 12px; align-items: flex-start; padding: 7px 8px; border-radius: 7px; line-height: 1.55; }
+  .sent:hover { background: #f8f9fb; }
+  .sent .t { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 42px; padding-top: 2px; }
+  .sent .x { flex: 1; }
+  .sent .src { color: var(--faint); font-size: 12px; }
+  .icon-btn { border: none; background: none; padding: 2px; color: #c4c7ce; cursor: pointer; border-radius: 5px; }
+  .icon-btn:hover { color: var(--text); background: #eef0f3; }
+  .icon-btn.on { color: #d99a00; }
+  .icon-btn.on svg.i { fill: #f5b301; stroke: #d99a00; }
+  .sent .edit { visibility: hidden; }
+  .fc .tools { display: flex; gap: 6px; margin-top: 10px; }
+  .fc.suggested { border-style: dashed; background: #fafbfc; }
+  .fc.suggested .a { display: block; color: var(--text); font-weight: 400; }
+  .cards-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 4px 0 10px; }
+  .sent:hover .edit { visibility: visible; }
+  .sent.found { background: #fff7d1; }
+  .topic { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; margin-bottom: 18px; }
+  .topic h4 { margin: 0 0 4px; font-size: 14.5px; }
+  .fc { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 8px; cursor: pointer; }
+  .fc:hover { border-color: #c7cbd3; }
+  .fc .q { font-weight: 600; display: flex; justify-content: space-between; gap: 10px; }
+  .fc .a { color: var(--ok); margin-top: 8px; display: none; }
+  .fc.open .a { display: block; }
+  .progress-card { padding: 28px; text-align: center; }
+  .progress-card .big { font-size: 40px; font-weight: 300; margin: 6px 0 12px; }
+
+  /* ---------- subjects / quiz ---------- */
+  .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 22px; text-align: center;
+          color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: #f5f5ff; color: var(--text); }
+  .drop svg.i { width: 26px; height: 26px; color: var(--accent); }
+  .add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .uplist { margin-top: 10px; font-size: 13.5px; }
+  .uplist div { padding: 5px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; }
+  .shelf-head { display: flex; align-items: center; gap: 8px; padding: 14px 18px 8px; font-weight: 600; }
+  .shelf-head .n { color: var(--faint); font-weight: 500; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .scard { padding: 18px; cursor: pointer; transition: border-color .15s; }
+  .scard:hover { border-color: #c7cbd3; }
+  .scard .name { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .scard .nums { display: flex; gap: 16px; margin-top: 14px; }
+  .num b { display: block; font-size: 20px; font-weight: 600; }
+  .num span { font-size: 12px; color: var(--muted); }
+  .stats { display: flex; gap: 28px; padding: 18px 20px; flex-wrap: wrap; }
+  .quiz { max-width: 640px; margin: 0 auto; }
+  .qcard { padding: 44px 32px; text-align: center; min-height: 260px; display: flex; flex-direction: column; justify-content: center; }
+  .qcard .q { font-size: 22px; font-weight: 600; line-height: 1.35; }
+  .qcard .a { font-size: 17px; color: var(--ok); margin-top: 20px; line-height: 1.5; }
+  .qcard .from { color: var(--faint); font-size: 12.5px; margin-top: 22px; }
+  .qbtns { display: flex; gap: 12px; margin-top: 14px; }
+  .qbtns .btn { flex: 1; justify-content: center; padding: 13px; font-size: 15px; }
+  .btn.good { background: var(--ok-soft); border-color: #cdebd6; color: var(--ok); }
+  .btn.bad { background: #fde8e8; border-color: #f8d0d0; color: var(--danger); }
+  .qprogress { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+
+  /* ---------- settings ---------- */
+  .set-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .set-row:last-child { border-bottom: none; }
+  .set-row .label { font-weight: 600; }
+  .set-row .desc { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  code.addr { background: #f3f4f6; padding: 3px 8px; border-radius: 6px; font-size: 14px; }
+  .pair-code { font-size: 40px; font-weight: 600; letter-spacing: .25em; text-align: center; margin: 10px 0 4px;
+               font-variant-numeric: tabular-nums; color: var(--accent); }
+  .device { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); }
+  .device .main { flex: 1; }
+
+  /* ---------- dialog + toast ---------- */
+  dialog { border: none; border-radius: 12px; padding: 0; width: min(440px, 92vw); box-shadow: 0 20px 50px rgba(0,0,0,.2); }
+  dialog::backdrop { background: rgba(17,24,39,.35); }
+  .dlg { padding: 22px; }
+  .dlg h2 { margin: 0 0 6px; font-size: 17px; }
+  .dlg p { margin: 0 0 14px; color: var(--muted); line-height: 1.5; }
+  .dlg .field { margin-bottom: 12px; }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1f2937;
+           color: #fff; padding: 10px 16px; border-radius: 8px; opacity: 0; transition: all .2s; pointer-events: none; z-index: 50; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============================ SIDEBAR ============================ -->
+  <aside class="sidebar">
+    <div class="brand"><div class="logo" data-icon="mic"></div><span>Lecture Notes</span></div>
+    <nav class="nav">
+      <a href="#/record" data-nav="record"><i data-icon="mic"></i><span class="label">Record</span></a>
+      <a href="#/lectures" data-nav="lectures"><i data-icon="list"></i><span class="label">Lectures</span>
+        <span class="count hidden" id="workingCount"></span></a>
+      <a href="#/subjects" data-nav="subjects"><i data-icon="folder"></i><span class="label">Subjects</span></a>
+      <a href="#/quiz" data-nav="quiz"><i data-icon="cards"></i><span class="label">Quiz</span></a>
+      <a href="#/settings" data-nav="settings"><i data-icon="settings"></i><span class="label">Settings</span></a>
+    </nav>
+    <div class="rec-pill" id="recPill" onclick="location.hash='#/record'"><span class="dot"></span>Recording <span id="recPillTime">00:00</span></div>
+    <div class="sidebar-foot" id="footStatus">Ready</div>
+  </aside>
+
+  <!-- ============================ PAGES ============================ -->
+  <main class="content">
+
+    <!-- RECORD -->
+    <section class="page" id="page-record">
+      <div class="page-head"><div><h1>Record a lecture</h1>
+        <div class="sub">Records with this laptop's microphone. The summary is made automatically when you stop.</div></div></div>
+
+      <div class="panel panel-pad">
+        <div class="grid3">
+          <div class="field"><label for="titleInput">Lecture name</label>
+            <input type="text" id="titleInput" placeholder="e.g. Week 5 – Normalization"></div>
+          <div class="field"><label for="subjectInput">Subject</label>
+            <input type="text" id="subjectInput" placeholder="e.g. Database" list="subjectList"></div>
+          <div class="field"><label for="languageInput">Language</label>
+            <select id="languageInput"><option value="auto">Detect automatically</option>
+              <option value="en">English</option><option value="ms">Bahasa Melayu</option></select></div>
+        </div>
+        <datalist id="subjectList"></datalist>
+
+        <div class="recorder">
+          <button class="rec-btn" id="recordBtn" title="Start recording"><i data-icon="mic"></i></button>
+          <div class="rec-time" id="timer">00:00</div>
+          <div class="rec-hint" id="recHint">Press the button to start recording</div>
+          <div class="rec-actions">
+            <button class="btn hidden" id="cancelBtn"><i data-icon="x"></i>Discard</button>
+            <button class="btn" id="uploadBtn"><i data-icon="upload"></i>Upload a recording, video, slides, PDF or Word</button>
+          </div>
+          <input type="file" id="fileInput" accept="audio/*,video/*,.pptx,.pdf,.docx,.ppt,.doc" multiple class="hidden">
+        </div>
+
+        <div class="live">
+          <label class="switch"><input type="checkbox" id="liveToggle" checked> Show live transcript while recording</label>
+          <div class="live-box hidden" id="liveBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LECTURES -->
+    <section class="page hidden" id="page-lectures">
+      <div class="page-head"><div><h1>Lectures</h1><div class="sub" id="lecturesSub"></div></div>
+        <a class="btn primary" href="#/record"><i data-icon="mic"></i>New recording</a></div>
+      <div class="toolbar">
+        <div class="search"><i data-icon="search"></i>
+          <input type="search" id="searchInput" placeholder="Search inside every lecture…"></div>
+        <select id="subjectFilter"></select>
+      </div>
+      <div class="panel" id="lectureList"></div>
+    </section>
+
+    <!-- ONE LECTURE -->
+    <section class="page hidden" id="page-lecture"></section>
+
+    <!-- SUBJECTS -->
+    <section class="page hidden" id="page-subjects"></section>
+
+    <!-- ONE SUBJECT -->
+    <section class="page hidden" id="page-subject"></section>
+
+    <!-- QUIZ -->
+    <section class="page hidden" id="page-quiz"></section>
+
+    <!-- SETTINGS -->
+    <section class="page hidden" id="page-settings"></section>
+  </main>
+</div>
+
+<!-- reusable dialog box + toast message -->
+<dialog id="dialog"><form method="dialog" class="dlg" id="dialogForm"></form></dialog>
+<div id="toast"></div>
+
+<script>
+// =============================================================================
+//  ICONS  (simple line drawings, used with <i data-icon="name">)
+// =============================================================================
+const ICONS = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  cards: '<rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v11"/>',
+  settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  upload: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  printer: '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7"/>',
+  redo: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  sound: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/>',
+  rename: '<path d="M4 7h16M4 12h10M4 17h6"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>',
+  slides: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+};
+function icon(name) { return `<svg class="i" viewBox="0 0 24 24">${ICONS[name] || ""}</svg>`; }
+function drawIcons(root = document) {
+  root.querySelectorAll("[data-icon]").forEach((el) => {
+    if (!el.dataset.drawn) { el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon)); el.dataset.drawn = 1; }
+  });
+}
+
+
+// =============================================================================
+//  SMALL HELPERS
+// =============================================================================
+const myDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? "Phone" : "Laptop";
+const $ = (id) => document.getElementById(id);
+const LANGUAGE_NAMES = { auto: "Auto-detect", en: "English", ms: "Bahasa Melayu" };
+const STATUS_TEXT = { waiting: "In queue", transcribing: "Transcribing", summarizing: "Summarizing", done: "Ready", error: "Failed" };
+
+function safe(text) { const d = document.createElement("div"); d.textContent = text == null ? "" : text; return d.innerHTML; }
+// Recordings show a time (12:30); slides/PDF/Word show where it is ("Slide 12")
+function posLabel(t, unit) { return unit ? `${unit} ${Math.round(t)}` : timeLabel(t); }
+function lengthLabel(l) {
+  return l.unit ? `${l.file_type} · ${l.units} ${l.unit.toLowerCase()}${l.units === 1 ? "" : "s"}` : `${Math.round((l.duration || 0) / 60)} min`;
+}
+
+function timeLabel(sec) {
+  sec = Math.floor(sec || 0);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(s).padStart(2, "0");
+}
+function etaLabel(s) {
+  if (s == null) return "time unknown";
+  if (s < 60) return "under a minute";
+  const m = Math.round(s / 60);
+  return m < 60 ? `about ${m} min` : `about ${Math.floor(m / 60)} h ${m % 60} min`;
+}
+function dateLabel(sec) { return new Date(sec * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+function clockAt(sec) { return new Date(Date.now() + sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+function subjectName(s) { return s === "__none__" ? "No subject" : s; }
+
+async function api(url) { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function post(url, data) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}) });
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  return { ok: r.ok, status: r.status, body };
+}
+
+let toastTimer;
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+// A proper dialog box instead of the browser's prompt()/confirm().
+//   ask({ title, text, fields: [{ name, label, value, options }], ok: "Save", danger: true })
+//   -> resolves to { field values } or null if cancelled
+function ask({ title, text = "", fields = [], ok = "OK", danger = false }) {
+  return new Promise((resolve) => {
+    const form = $("dialogForm");
+    form.innerHTML = `<h2>${safe(title)}</h2>${text ? `<p>${safe(text)}</p>` : ""}` +
+      fields.map((f, i) => `<div class="field"><label>${safe(f.label)}</label>${f.options
+        ? `<select name="${f.name}">${Object.entries(f.options).map(([v, l]) => `<option value="${v}" ${v === f.value ? "selected" : ""}>${safe(l)}</option>`).join("")}</select>`
+        : f.multiline ? `<textarea name="${f.name}" rows="3">${safe(f.value || "")}</textarea>`
+        : `<input type="text" name="${f.name}" value="${safe(f.value || "")}" ${i === 0 ? "autofocus" : ""}>`}</div>`).join("") +
+      `<div class="dlg-actions"><button class="btn" value="cancel">Cancel</button>
+         <button class="btn ${danger ? "danger-fill" : "primary"}" value="ok">${safe(ok)}</button></div>`;
+    const dlg = $("dialog");
+    dlg.onclose = () => {
+      if (dlg.returnValue !== "ok") return resolve(null);
+      const values = {}; fields.forEach((f) => { values[f.name] = form.elements[f.name].value; });
+      resolve(values);
+    };
+    dlg.returnValue = ""; dlg.showModal();
+  });
+}
+
+
+// =============================================================================
+//  PAGES + NAVIGATION   (#/record, #/lectures, #/lecture/<id>, #/subjects, ...)
+// =============================================================================
+let route = [];
+function go() {
+  route = (location.hash.replace(/^#\/?/, "") || "record").split("/").map(decodeURIComponent);
+  const page = route[0];
+  document.querySelectorAll(".page").forEach((p) => p.classList.add("hidden"));
+  const navKey = { lecture: "lectures", subject: "subjects" }[page] || page;
+  document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === navKey));
+  clearTimeout(window.progressTimer);
+  const show = (id) => $("page-" + id).classList.remove("hidden");
+  if (page === "lectures") { show("lectures"); renderLectures(); }
+  else if (page === "lecture") { show("lecture"); openLecture(route[1], route[2], route[3]); }
+  else if (page === "subjects") { show("subjects"); renderSubjects(); }
+  else if (page === "subject") { show("subject"); renderSubject(route[1]); }
+  else if (page === "quiz") { show("quiz"); route[1] !== undefined ? startQuiz(route[1], route[2] === "all") : renderQuizHome(); }
+  else if (page === "settings") { show("settings"); renderSettings(); }
+  else { show("record"); }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", go);
+
+// If a page can't get its data (the app's "keep open" window is closed or crashed),
+// say so instead of leaving the page blank.
+window.addEventListener("unhandledrejection", (event) => {
+  const page = document.querySelector(".page:not(.hidden)");
+  if (!page || page.id === "page-record") return;
+  const down = String(event.reason && event.reason.message).includes("fetch") || event.reason instanceof TypeError;
+  page.innerHTML = `<div class="panel empty">${icon("x")}<div>${down
+      ? "Can't reach the app. Check that the <b>Lecture Notes - keep open</b> window is open and says “Lecture app is running!”"
+      : "Something went wrong loading this page (" + safe(String(event.reason && event.reason.message || event.reason)) + ")."}</div>
+    <div style="margin-top:12px"><button class="btn primary" onclick="go()">Try again</button></div></div>`;
+});
+
+
+// =============================================================================
+//  STATUS  (every 3 seconds: lecture list, who is recording, sidebar counts)
+// =============================================================================
+let lectures = [], recordingDevice = null, wasBlocked = false;
+
+async function poll() {
+  try {
+    const data = await api("/api/status");
+    lectures = data.lectures; recordingDevice = data.recording_device;
+  } catch (e) { $("footStatus").textContent = "App not responding"; return; }
+
+  const working = lectures.filter((l) => !["done", "error"].includes(l.status)).length;
+  $("workingCount").textContent = working; $("workingCount").classList.toggle("hidden", !working);
+  $("footStatus").textContent = working ? `${working} lecture(s) being processed` : `${lectures.length} lecture(s) · all ready`;
+
+  const subjects = [...new Set(lectures.map((l) => l.subject).filter(Boolean))].sort();
+  $("subjectList").innerHTML = subjects.map((s) => `<option value="${safe(s)}">`).join("");
+
+  // Record button: blocked while the phone records (only change the hint when that changes)
+  if (!isRecording) {
+    const blocked = !!(recordingDevice && recordingDevice !== myDevice);
+    $("recordBtn").disabled = blocked;
+    if (blocked !== wasBlocked) {
+      $("recHint").textContent = blocked ? `Your ${recordingDevice.toLowerCase()} is recording right now – only one device can record at a time.`
+                                         : "Press the button to start recording";
+      wasBlocked = blocked;
+    }
+  }
+  if (route[0] === "lectures" && !$("searchInput").value.trim()) renderLectureRows();
+}
+
+
+// =============================================================================
+//  RECORD
+// =============================================================================
+let mediaRecorder = null, audioChunks = [], startTime = 0, timerInterval = null, wakeLock = null, isRecording = false;
+
+function pickFormat() {
+  for (const [type, ext] of [["audio/webm;codecs=opus", ".webm"], ["audio/webm", ".webm"], ["audio/mp4", ".m4a"]]) {
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(type)) return { type, ext };
+  }
+  return { type: "", ext: ".webm" };
+}
+
+async function startRecording() {
+  const answer = await post("/api/start", { device: myDevice });
+  if (!answer.body.ok) { toast(answer.body.message); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (err) { await post("/api/cancel", { device: myDevice }); toast("Microphone not allowed – check the browser's permissions."); return; }
+
+  const format = pickFormat();
+  mediaRecorder = new MediaRecorder(stream, format.type ? { mimeType: format.type } : {});
+  mediaRecorder.extension = format.ext;
+  audioChunks = [];
+  mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+  mediaRecorder.start(10000);
+  try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) { wakeLock = null; }
+  if ($("liveToggle").checked) startLive(stream);
+
+  isRecording = true; startTime = Date.now();
+  timerInterval = setInterval(() => {
+    const t = timeLabel((Date.now() - startTime) / 1000);
+    $("timer").textContent = t; $("recPillTime").textContent = t;
+  }, 500);
+  $("recordBtn").classList.add("stop"); $("recordBtn").innerHTML = '<span class="sq"></span>'; $("recordBtn").title = "Stop";
+  $("recHint").textContent = "Recording… you can still type or change the lecture name and subject – they're saved when you press stop.";
+  $("cancelBtn").classList.remove("hidden"); $("uploadBtn").classList.add("hidden");
+  $("recPill").classList.add("show");
+}
+
+function stopMicrophone() {
+  return new Promise((resolve) => {
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
+      mediaRecorder.stream.getTracks().forEach((t) => t.stop());
+      resolve(blob);
+    };
+    stopLive();
+    mediaRecorder.stop();
+    clearInterval(timerInterval);
+    if (wakeLock) { wakeLock.release(); wakeLock = null; }
+    isRecording = false;
+    $("recordBtn").classList.remove("stop"); $("recordBtn").innerHTML = icon("mic"); $("recordBtn").title = "Start recording";
+    $("timer").textContent = "00:00";
+    $("cancelBtn").classList.add("hidden"); $("uploadBtn").classList.remove("hidden");
+    $("recPill").classList.remove("show");
+  });
+}
+
+async function stopAndSave() {
+  const ext = mediaRecorder.extension;
+  const blob = await stopMicrophone();
+  $("recHint").textContent = "Saving…";
+  await uploadAudio(blob, "recording" + ext);
+}
+
+async function discardRecording() {
+  const yes = await ask({ title: "Discard this recording?", text: "The audio recorded so far will be thrown away.", ok: "Discard", danger: true });
+  if (!yes) return;
+  await stopMicrophone();
+  await post("/api/cancel", { device: myDevice });
+  $("recHint").textContent = "Recording discarded.";
+}
+
+window.addEventListener("pagehide", () => {
+  if (isRecording) navigator.sendBeacon("/api/cancel", new Blob([JSON.stringify({ device: myDevice })], { type: "application/json" }));
+});
+
+function uploadAudio(fileOrBlob, fileName, title = "", recorded = "", label = "") {
+  return new Promise((resolve) => {
+    const form = new FormData();
+    form.append("audio", fileOrBlob, fileName);
+    form.append("device", myDevice);
+    form.append("title", title || $("titleInput").value);
+    form.append("subject", $("subjectInput").value);
+    form.append("language", $("languageInput").value);
+    form.append("recorded", recorded);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload");
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) $("recHint").textContent = `Saving ${label}… ${Math.round(e.loaded / e.total * 100)}%`; };
+    xhr.onload = () => {
+      let body = {}; try { body = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status === 200 && body.document) {
+        // slides / PDF / Word are read straight away – no waiting
+        $("recHint").innerHTML = `Read ${safe(fileName)} – <a href="#/lecture/${encodeURIComponent(body.id)}/cards" style="color:var(--accent)">check its flashcards</a>.`;
+        $("titleInput").value = ""; toast("File read – notes and suggested flashcards are ready");
+      } else if (xhr.status === 200) {
+        $("recHint").innerHTML = `Saved. The summary is being made – <a href="#/lectures" style="color:var(--accent)">see Lectures</a>.`;
+        $("titleInput").value = ""; toast("Saved – summary on its way");
+      } else $("recHint").textContent = body.message || "Saving failed. Is the app still running?";
+      poll(); resolve();
+    };
+    xhr.onerror = () => { $("recHint").textContent = "Could not reach the app."; resolve(); };
+    xhr.send(form);
+  });
+}
+
+$("recordBtn").onclick = () => (isRecording ? stopAndSave() : startRecording());
+$("cancelBtn").onclick = discardRecording;
+$("uploadBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = async () => {
+  const files = Array.from($("fileInput").files);
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const title = files.length === 1 && $("titleInput").value ? $("titleInput").value : f.name.replace(/\.[^.]+$/, "");
+    await uploadAudio(f, f.name, title, f.lastModified ? f.lastModified / 1000 : "", files.length > 1 ? `file ${i + 1} of ${files.length}` : "");
+  }
+  $("fileInput").value = "";
+};
+
+// ---- Live transcript: a second recorder makes 15-second clips and shows their text ----
+const LIVE_SECONDS = 15;
+let liveRecorder = null, liveTimer = null, liveRunning = false, liveQueue = Promise.resolve();
+
+function startLive(stream) {
+  liveRunning = true;
+  $("liveBox").classList.remove("hidden");
+  $("liveBox").innerHTML = `<span class="sub">Listening… the first words appear after about ${LIVE_SECONDS} seconds.</span>`;
+  recordClip(stream, 0);
+}
+function recordClip(stream, startSec) {
+  if (!liveRunning) return;
+  const format = pickFormat(), chunks = [];
+  const rec = new MediaRecorder(stream, format.type ? { mimeType: format.type } : {});
+  liveRecorder = rec;
+  rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+  rec.onstop = () => { const blob = new Blob(chunks, { type: rec.mimeType }); liveQueue = liveQueue.then(() => sendClip(blob, format.ext, startSec)); };
+  rec.start();
+  liveTimer = setTimeout(() => { if (rec.state === "recording") rec.stop(); recordClip(stream, startSec + LIVE_SECONDS); }, LIVE_SECONDS * 1000);
+}
+async function sendClip(blob, ext, startSec) {
+  if (blob.size < 1000) return;
+  const form = new FormData();
+  form.append("audio", blob, "live" + ext); form.append("language", $("languageInput").value);
+  try {
+    const r = await (await fetch("/api/live", { method: "POST", body: form })).json();
+    if (!r.text) return;
+    const box = $("liveBox"); const hint = box.querySelector(".sub"); if (hint) hint.remove();
+    box.insertAdjacentHTML("beforeend", `<div><span class="t">${timeLabel(startSec)}</span>${safe(r.text)}</div>`);
+    box.scrollTop = box.scrollHeight;
+  } catch (e) {}
+}
+function stopLive() {
+  liveRunning = false; clearTimeout(liveTimer);
+  if (liveRecorder && liveRecorder.state === "recording") liveRecorder.stop();
+  liveRecorder = null;
+}
+
+
+// =============================================================================
+//  LECTURES  (list, filter, search)
+// =============================================================================
+let filterSubject = "";
+
+function renderLectures() {
+  const subjects = [...new Set(lectures.map((l) => l.subject).filter(Boolean))].sort();
+  $("subjectFilter").innerHTML = `<option value="">All subjects</option>` +
+    subjects.map((s) => `<option value="${safe(s)}" ${s === filterSubject ? "selected" : ""}>${safe(s)}</option>`).join("") +
+    (lectures.some((l) => !l.subject) ? `<option value="__none__" ${filterSubject === "__none__" ? "selected" : ""}>No subject</option>` : "");
+  $("searchInput").value.trim() ? runSearch() : renderLectureRows();
+}
+$("subjectFilter").onchange = () => { filterSubject = $("subjectFilter").value; renderLectureRows(); };
+
+function renderLectureRows() {
+  const shown = lectures.filter((l) => !filterSubject || (filterSubject === "__none__" ? !l.subject : l.subject === filterSubject));
+  $("lecturesSub").textContent = `${shown.length} lecture${shown.length === 1 ? "" : "s"}`;
+  if (!shown.length) {
+    $("lectureList").innerHTML = `<div class="empty">${icon("mic")}<div>No lectures yet.</div>
+      <div style="margin-top:12px"><a class="btn primary" href="#/record">Record your first lecture</a></div></div>`;
+    return;
+  }
+  $("lectureList").innerHTML = shown.map((l) => {
+    const working = !["done", "error"].includes(l.status);
+    const pill = l.status === "done" ? `<span class="pill ok">Ready</span>` : l.status === "error" ? `<span class="pill err">Failed</span>`
+      : `<span class="pill">${STATUS_TEXT[l.status]}${l.status === "transcribing" && l.progress ? " " + l.progress + "%" : ""} · ${etaLabel(l.eta)}</span>`;
+    return `<div class="row" onclick="location.hash='#/lecture/${encodeURIComponent(l.id)}'">
+      <div class="main"><div class="title">${safe(l.title)}</div>
+        <div class="meta">${l.subject ? `<span class="tag">${safe(l.subject)}</span>` : ""}
+          <span>${dateLabel(l.created)}</span><span>·</span><span>${lengthLabel(l)}</span>
+          <span>·</span><span>from ${safe(l.device)}</span></div>
+        ${working && l.status === "transcribing" ? `<div class="bar"><div style="width:${l.progress || 0}%"></div></div>` : ""}</div>
+      ${pill}</div>`;
+  }).join("");
+}
+
+let searchTimer = null;
+$("searchInput").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 300); };
+
+function highlight(text, words) {
+  let html = safe(text);
+  words.forEach((w) => { if (w) html = html.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi"), "<mark>$1</mark>"); });
+  return html;
+}
+async function runSearch() {
+  const q = $("searchInput").value.trim();
+  if (!q) { renderLectureRows(); return; }
+  const data = await api("/api/search?q=" + encodeURIComponent(q));
+  const words = q.toLowerCase().split(/\s+/);
+  const results = data.results.filter((r) => !filterSubject || (filterSubject === "__none__" ? !r.subject : r.subject === filterSubject));
+  $("lecturesSub").textContent = `${results.length} result${results.length === 1 ? "" : "s"} for “${q}”`;
+  $("lectureList").innerHTML = results.length ? results.map((r) => `
+    <div class="row" onclick="location.hash='#/lecture/${encodeURIComponent(r.id)}/transcript/${r.time}'">
+      <div class="main"><div>${highlight(r.text, words)}</div>
+        <div class="meta">${r.subject ? `<span class="tag">${safe(r.subject)}</span>` : ""}<span>${safe(r.title)}</span><span>·</span><span>${posLabel(r.time, r.unit)}</span></div></div></div>`).join("")
+    : `<div class="empty">${icon("search")}<div>Nothing found for “${safe(q)}”.</div></div>`;
+}
+
+
+// =============================================================================
+//  ONE LECTURE
+// =============================================================================
+let current = null, currentTab = "summary";
+
+async function openLecture(id, tab, jumpTo) {
+  try { current = await api("/api/lecture/" + encodeURIComponent(id)); }
+  catch (e) { $("page-lecture").innerHTML = `<div class="empty">This lecture no longer exists. <a href="#/lectures" style="color:var(--accent)">Back to lectures</a></div>`; return; }
+  currentTab = tab || (current.id === (window.lastLectureId) ? currentTab : "summary");
+  window.lastLectureId = current.id;
+  renderLecture(jumpTo !== undefined ? parseFloat(jumpTo) : undefined);
+}
+
+// Guess a question from a line: "A program is a group of related projects"
+//   -> "What is a program?" / "A group of related projects". Otherwise you write the question.
+function guessCard(text) {
+  const clean = text.replace(/^(so|and|okay|ok|yeah|right|alright)[, ]+/i, "").replace(/[.!?]+$/, "");
+  const m = clean.match(/^(.{2,50}?)\s+(is|are|means|refers to|is defined as|is called)\s+(.{5,})$/i);
+  if (m && !/^(it|this|that|there|i|you|we|they)$/i.test(m[1].trim())) {
+    const answer = m[3].charAt(0).toUpperCase() + m[3].slice(1);
+    let term = m[1].trim();
+    if (!/^[A-Z]{2,}/.test(term)) term = term.charAt(0).toLowerCase() + term.slice(1);   // keep "PMI", lower "Project"
+    return { question: `What ${m[2].toLowerCase() === "are" ? "are" : "is"} ${term}?`, answer };
+  }
+  return { question: "", answer: clean };
+}
+
+async function cardDialog(title, question, answer, text = "") {
+  const v = await ask({ title, text, ok: "Save card", fields: [
+    { name: "question", label: "Question (front)", value: question },
+    { name: "answer", label: "Answer (back)", value: answer, multiline: true }] });
+  if (!v) return null;
+  v.question = v.question.trim(); v.answer = v.answer.trim();
+  if (!v.question || !v.answer) { toast("A card needs a question and an answer"); return null; }
+  return v;
+}
+
+function isStarred(text) { return (current.starred || []).some((s) => s[1] === text); }
+
+function sentence(t, text, opts = {}) {
+  const star = opts.noStar ? "" : `<button class="icon-btn ${isStarred(text) ? "on" : ""}" title="${isStarred(text) ? "Remove highlight" : "Highlight"}" data-star>${icon("star")}</button>`;
+  const edit = opts.edit !== undefined ? `<button class="icon-btn edit" title="Correct this line" data-edit="${opts.edit}">${icon("edit")}</button>` : "";
+  const src = opts.source ? `<div class="src">${safe(opts.source)}</div>` : "";
+  const card = opts.noStar ? "" : `<button class="icon-btn edit" title="Make a flashcard from this line" data-card>${icon("cards")}</button>`;
+  return `<div class="sent" data-time="${t}" data-text="${safe(text)}"><span class="t">${posLabel(t, current && current.unit)}</span>
+    <div class="x">${safe(text)}${src}</div>${card}${edit}${star}</div>`;
+}
+
+function renderLecture(jumpTo) {
+  const l = current, done = l.status === "done";
+  const meta = [l.subject ? `<span class="tag">${safe(l.subject)}</span>` : "", dateLabel(l.created),
+                lengthLabel(l), l.unit ? "" : LANGUAGE_NAMES[l.language || "auto"],
+                l.has_audio || l.unit ? "" : "audio deleted"].filter(Boolean).join(" · ");
+  let html = `<div class="crumb"><a href="#/lectures">Lectures</a> / ${safe(l.title)}</div>
+    <div class="page-head"><div><h1>${safe(l.title)}</h1><div class="sub">${meta}</div></div>
+      <div class="actions">
+        ${done ? `<div class="menu"><button class="btn" data-menu="export">${icon("download")}Export</button>
+          <div class="menu-list hidden" id="menu-export">
+            <button data-act="download">${icon("download")}Download as text file</button>
+            <button data-act="print">${icon("printer")}Print / save as PDF</button></div></div>` : ""}
+        <div class="menu"><button class="btn" data-menu="more">${icon("more")}</button>
+          <div class="menu-list hidden" id="menu-more">
+            <button data-act="rename">${icon("rename")}Rename or change subject</button>
+            ${l.has_audio && ["done", "error"].includes(l.status) ? `<button data-act="redo">${icon("redo")}Transcribe again (other language)</button>` : ""}
+            ${done && l.has_audio ? `<button data-act="deleteAudio">${icon("sound")}Delete audio to save space</button>` : ""}
+            <hr><button class="danger" data-act="delete">${icon("trash")}Delete lecture</button></div></div>
+      </div></div>`;
+
+  if (l.status === "error") {
+    html += `<div class="panel progress-card"><div class="pill err">Failed</div><p class="sub" style="margin-top:12px">${safe(l.error || "")}</p>
+      ${l.has_audio ? `<button class="btn primary" data-act="redo">Try again</button>` : ""}</div>`;
+  } else if (!done) {
+    const steps = { waiting: "Waiting in queue – another lecture is being processed first",
+                    transcribing: "Turning speech into text", summarizing: "Writing the summary" };
+    const pct = l.status === "summarizing" ? 100 : (l.progress || 0);
+    html += `<div class="panel progress-card"><div class="sub">${steps[l.status] || l.status}</div>
+      <div class="big">${l.status === "transcribing" ? pct + "%" : "&nbsp;"}</div>
+      <div class="bar" style="max-width:420px;margin:0 auto"><div style="width:${pct}%"></div></div>
+      <p class="sub" style="margin-top:14px">Ready in <b>${etaLabel(l.eta)}</b>${l.eta != null ? ` (around ${clockAt(l.eta)})` : ""}</p></div>`;
+    window.progressTimer = setTimeout(() => { if (route[0] === "lecture" && route[1] === l.id) openLecture(l.id); }, 3000);
+  } else {
+    const tabs = [["summary", "Summary", ""], ["topics", "Topics", (l.sections || []).length],
+                  ["cards", "Flashcards", (l.flashcards || []).length + ((l.suggested_cards || []).length ? ` +${l.suggested_cards.length}` : "")], ["transcript", l.unit ? "Full text" : "Transcript", ""]];
+    html += `<div class="panel"><div class="tabs">${tabs.map(([k, label, n]) =>
+      `<button class="tab ${currentTab === k ? "on" : ""}" data-tab="${k}">${label}${n !== "" ? `<span class="n">${n}</span>` : ""}</button>`).join("")}</div>
+      <div class="panel-pad">${tabBody(currentTab)}</div></div>`;
+  }
+
+  $("page-lecture").innerHTML = html;
+  wireLecture();
+  if (jumpTo !== undefined && !isNaN(jumpTo)) {
+    const el = [...document.querySelectorAll("#page-lecture .sent")].find((e) => Math.abs(parseFloat(e.dataset.time) - jumpTo) < 0.01);
+    if (el) { el.classList.add("found"); el.scrollIntoView({ block: "center" }); }
+  }
+}
+
+function tabBody(tab) {
+  const l = current;
+  if (tab === "summary") {
+    return (l.keywords.length ? `<div class="section"><h3>Keywords</h3><div class="chips">${l.keywords.map((k) => `<span>${safe(k)}</span>`).join("")}</div></div>` : "") +
+      `<div class="section"><h3>Summary</h3>${l.summary.map(([t, s]) => sentence(t, s)).join("")}</div>` +
+      (l.flagged.length ? `<div class="section"><h3>The lecturer said these are important</h3>${l.flagged.map(([t, s]) => sentence(t, s)).join("")}</div>` : "") +
+      `<div class="section"><h3>My highlights</h3>${(l.starred || []).length ? l.starred.map(([t, s]) => sentence(t, s)).join("")
+        : `<p class="sub">Click the ☆ next to any sentence to keep it here.</p>`}</div>`;
+  }
+  if (tab === "topics") {
+    const secs = l.sections || [];
+    if (secs.length <= 1) return `<p class="sub">This lecture stays on one topic (or is too short to split).</p>` + (secs[0] ? secs[0].points.map(([t, s]) => sentence(t, s)).join("") : "");
+    return secs.map((sec, i) => `<div class="topic"><h4>${i + 1}. ${safe(sec.name)} <span class="sub">· from ${posLabel(sec.start, l.unit)}</span></h4>
+      ${sec.points.map(([t, s]) => sentence(t, s)).join("")}</div>`).join("");
+  }
+  if (tab === "cards") {
+    const mine = l.flashcards || [], suggested = l.suggested_cards || [];
+    let out = `<div class="cards-head"><h3 style="margin:0">My flashcards (${mine.length})</h3><div class="toolbar" style="margin:0">
+        <button class="btn small" data-newcard>${icon("plus")}New card</button>
+        ${mine.length ? `<a class="btn primary small" href="#/quiz/${encodeURIComponent(l.subject || "__none__")}">${icon("cards")}Quiz this subject</a>` : ""}</div></div>`;
+    out += mine.length
+      ? `<p class="sub" style="margin-top:0">Only these cards are in your quiz. Click a card to reveal the answer.</p>` +
+        mine.map((c, i) => `<div class="fc" data-mine="${i}"><div class="q"><span>${safe(c.question)}</span><span class="sub">${posLabel(c.time, l.unit)}</span></div>
+          <div class="a">${safe(c.answer)}</div>
+          <div class="tools"><button class="btn small" data-cardedit="${i}">${icon("edit")}Edit</button>
+            <button class="btn small danger" data-carddel="${i}">${icon("trash")}Delete</button></div></div>`).join("")
+      : `<p class="sub" style="margin-top:0">No cards yet. Read or correct the transcript first, then click ${icon("cards")} next to any line
+         (Summary, Topics or Transcript) to turn it into a flashcard. Or keep one of the suggestions below.</p>`;
+    if (suggested.length) {
+      out += `<div class="section" style="margin-top:22px"><h3>Suggested – check before they go into your quiz (${suggested.length})</h3>` +
+        suggested.map((c, i) => `<div class="fc suggested"><div class="q"><span>${safe(c.question)}</span><span class="sub">${posLabel(c.time, l.unit)}</span></div>
+          <div class="a">${safe(c.answer)}</div>
+          <div class="tools"><button class="btn small good" data-keep="${i}">${icon("check")}Keep</button>
+            <button class="btn small" data-keepedit="${i}">${icon("edit")}Edit &amp; keep</button>
+            <button class="btn small" data-hide="${i}">${icon("x")}Not useful</button></div></div>`).join("") + `</div>`;
+    }
+    return out;
+  }
+  return `<p class="sub" style="margin-top:0">Hover over a line: the pencil corrects a mistake (the summary updates automatically), the card button turns the line into a flashcard.</p>` +
+    l.transcript.map(([t, s], i) => sentence(t, s, { edit: i })).join("");
+}
+
+function wireLecture() {
+  const page = $("page-lecture");
+  drawIcons(page);
+  page.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { currentTab = b.dataset.tab; renderLecture(); });
+  page.querySelectorAll("[data-menu]").forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    const m = $("menu-" + b.dataset.menu); const open = m.classList.contains("hidden");
+    document.querySelectorAll(".menu-list").forEach((x) => x.classList.add("hidden"));
+    if (open) m.classList.remove("hidden");
+  });
+  page.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => { document.querySelectorAll(".menu-list").forEach((x) => x.classList.add("hidden")); actions[b.dataset.act](); });
+  page.querySelectorAll("[data-star]").forEach((b) => b.onclick = async () => {
+    const row = b.closest(".sent");
+    const r = await post(`/api/lecture/${current.id}/star`, { time: parseFloat(row.dataset.time), text: row.dataset.text });
+    if (r.ok) { current = r.body; renderLecture(); toast(isStarred(row.dataset.text) ? "Added to highlights" : "Removed from highlights"); }
+  });
+  page.querySelectorAll("[data-edit]").forEach((b) => b.onclick = async () => {
+    const index = parseInt(b.dataset.edit, 10), old = current.transcript[index][1];
+    const v = await ask({ title: "Correct this line", text: "Leave it empty to remove the line. The summary and flashcards update automatically.",
+                          fields: [{ name: "text", label: "Text", value: old, multiline: true }], ok: "Save" });
+    if (!v || v.text === old) return;
+    const r = await post(`/api/lecture/${current.id}/edit_line`, { index, text: v.text });
+    if (r.ok) {
+      current = r.body; renderLecture();
+      // Tell what it learned: "Learned: lower stick → low-stakes · also fixed 3 other lines"
+      const learned = (r.body.learned || []).map((f) => `${f.wrong} → ${f.right}`).join(", ");
+      toast(learned ? `Learned: ${learned}${r.body.fixed_elsewhere ? ` · also fixed ${r.body.fixed_elsewhere} more in this lecture` : ""}`
+                    : "Saved – summary updated");
+    } else toast(r.body.message || "Couldn't save");
+  });
+  page.querySelectorAll(".fc[data-mine]").forEach((c) => c.onclick = (e) => { if (!e.target.closest("button")) c.classList.toggle("open"); });
+  const cardsCall = async (data, done) => {
+    const r = await post(`/api/lecture/${current.id}/cards`, data);
+    if (r.ok) { current = r.body; renderLecture(); toast(done); } else toast(r.body.message || "Couldn't save");
+  };
+  page.querySelectorAll("[data-card]").forEach((b) => b.onclick = async () => {
+    const row = b.closest(".sent"), guess = guessCard(row.dataset.text);
+    const v = await cardDialog("New flashcard", guess.question, guess.answer,
+      "Write the question you want to be asked. The answer is filled in from the line – shorten it to the key point.");
+    if (v) cardsCall({ action: "save", time: parseFloat(row.dataset.time), ...v }, "Flashcard added");
+  });
+  page.querySelectorAll("[data-newcard]").forEach((b) => b.onclick = async () => {
+    const v = await cardDialog("New flashcard", "", "");
+    if (v) cardsCall({ action: "save", time: 0, ...v }, "Flashcard added");
+  });
+  page.querySelectorAll("[data-cardedit]").forEach((b) => b.onclick = async () => {
+    const c = current.flashcards[+b.dataset.cardedit];
+    const v = await cardDialog("Edit flashcard", c.question, c.answer);
+    if (v) cardsCall({ action: "save", time: c.time, old_question: c.question, ...v }, "Saved");
+  });
+  page.querySelectorAll("[data-carddel]").forEach((b) => b.onclick = async () => {
+    const c = current.flashcards[+b.dataset.carddel];
+    const v = await ask({ title: "Delete this flashcard?", text: c.question, ok: "Delete", danger: true });
+    if (v) cardsCall({ action: "delete", question: c.question }, "Deleted");
+  });
+  page.querySelectorAll("[data-keep]").forEach((b) => b.onclick = () => {
+    const c = current.suggested_cards[+b.dataset.keep];
+    cardsCall({ action: "save", time: c.time, question: c.question, answer: c.answer, old_question: c.question }, "Added to your flashcards");
+  });
+  page.querySelectorAll("[data-keepedit]").forEach((b) => b.onclick = async () => {
+    const c = current.suggested_cards[+b.dataset.keepedit];
+    const v = await cardDialog("Edit & keep", c.question, c.answer);
+    if (v) cardsCall({ action: "save", time: c.time, old_question: c.question, ...v }, "Added to your flashcards");
+  });
+  page.querySelectorAll("[data-hide]").forEach((b) => b.onclick = () => {
+    const c = current.suggested_cards[+b.dataset.hide];
+    cardsCall({ action: "hide", question: c.question }, "Suggestion removed");
+  });
+}
+document.addEventListener("click", () => document.querySelectorAll(".menu-list").forEach((x) => x.classList.add("hidden")));
+
+const actions = {
+  download() { window.location = `/api/lecture/${current.id}/export.md`; },
+  print() { window.open(`/print/${current.id}`, "_blank"); },
+  async rename() {
+    const v = await ask({ title: "Rename lecture", ok: "Save", fields: [
+      { name: "title", label: "Lecture name", value: current.title },
+      { name: "subject", label: "Subject (optional)", value: current.subject || "" }] });
+    if (!v) return;
+    const r = await post(`/api/lecture/${current.id}/update`, v);
+    if (r.ok) { current = Object.assign(current, r.body); renderLecture(); poll(); toast("Saved"); }
+  },
+  async redo() {
+    const v = await ask({ title: "Transcribe again", ok: "Start",
+      text: "The recording is listened to again. Your highlights are kept; corrected lines are replaced.",
+      fields: [{ name: "language", label: "Language", value: current.language || "auto", options: LANGUAGE_NAMES }] });
+    if (!v) return;
+    const r = await post(`/api/lecture/${current.id}/redo`, v);
+    if (r.ok) { toast("Started"); openLecture(current.id); poll(); } else toast(r.body.message || "Couldn't start");
+  },
+  async deleteAudio() {
+    const yes = await ask({ title: "Delete the audio?", ok: "Delete audio", danger: true,
+      text: "Frees up space. The notes, transcript and flashcards stay, but you can't transcribe it again afterwards." });
+    if (!yes) return;
+    const r = await post(`/api/lecture/${current.id}/delete_audio`);
+    if (r.ok) { current = r.body; renderLecture(); toast("Audio deleted"); }
+  },
+  async delete() {
+    const yes = await ask({ title: "Delete this lecture?", ok: "Delete", danger: true,
+      text: "The recording, transcript and notes are deleted on this laptop and your phone. This can't be undone." });
+    if (!yes) return;
+    const r = await post(`/api/lecture/${current.id}/delete`);
+    if (r.ok) { toast("Lecture deleted"); await poll(); location.hash = "#/lectures"; }
+  },
+};
+
+
+// =============================================================================
+//  SUBJECTS
+// =============================================================================
+async function renderSubjects() {
+  const { subjects } = await api("/api/subjects");
+  $("page-subjects").innerHTML = `<div class="page-head"><div><h1>Subjects</h1>
+      <div class="sub">Everything about one subject on one page – lectures, keywords, important points and topics.</div></div></div>` +
+    (subjects.length ? `<div class="cards">${subjects.map((s) => `
+      <a class="panel scard" href="#/subject/${encodeURIComponent(s.name)}">
+        <div class="name">${safe(subjectName(s.name))}</div><div class="sub">Last lecture ${dateLabel(s.last)}</div>
+        <div class="nums"><div class="num"><b>${s.lectures}</b><span>lectures</span></div>
+          <div class="num"><b>${s.minutes}</b><span>minutes</span></div>
+          <div class="num"><b>${s.quiz.total}</b><span>flashcards</span></div></div></a>`).join("")}</div>`
+    : `<div class="panel empty">${icon("folder")}<div>No subjects yet.</div><div class="sub" style="margin-top:6px">Give a lecture a subject when you record it, or via ⋯ → Rename.</div></div>`);
+}
+
+async function renderSubject(name) {
+  moreLists = [];
+  const o = await api("/api/subject?name=" + encodeURIComponent(name));
+  const list = (items, empty) => items.length ? items.slice(0, 8).map((x) => `<div onclick="location.hash='#/lecture/${encodeURIComponent(x.lecture_id)}/transcript/${x.time}'" style="cursor:pointer">
+      ${sentenceStatic(x.time, x.text, x.lecture, x.unit)}</div>`).join("") +
+      (items.length > 8 ? `<button class="btn small" style="margin-top:6px" data-more="${moreLists.push(items.slice(8)) - 1}">Show all ${items.length}</button>` : "")
+    : `<p class="sub">${empty}</p>`;
+  $("page-subject").innerHTML = `<div class="crumb"><a href="#/subjects">Subjects</a> / ${safe(subjectName(name))}</div>
+    <div class="page-head"><div><h1>${safe(subjectName(name))}</h1></div>
+      <div class="actions">
+        <a class="btn" href="/revise?subject=${encodeURIComponent(name)}" target="_blank"
+           title="One printable page: your flashcards (weakest first) and each lecture's key points">${icon("printer")}Revision sheet</a>
+        <a class="btn primary" href="#/quiz/${encodeURIComponent(name)}">${icon("cards")}Quiz this subject</a></div></div>
+    <div class="panel stats">
+      <div class="num"><b>${o.lectures.length}</b><span>lectures</span></div>
+      <div class="num"><b>${o.total_minutes}</b><span>minutes recorded</span></div>
+      <div class="num"><b>${o.quiz.total}</b><span>flashcards</span></div>
+      <div class="num"><b>${o.quiz.learned}</b><span>learned</span></div>
+      <div class="num"><b>${o.quiz.due}</b><span>due for review</span></div></div>
+    ${shelves(o.lectures)}
+    <div class="panel panel-pad">
+      <div class="section"><h3>Main keywords</h3><div class="chips">${o.keywords.map((k) => `<span>${safe(k)}</span>`).join("") || '<span class="sub">None yet</span>'}</div></div>
+      <div class="section"><h3>The lecturer said these are important</h3>${list(o.important, "Nothing flagged yet.")}</div>
+      <div class="section"><h3>My highlights</h3>${list(o.highlights, "No highlights yet – star sentences inside a lecture.")}</div>
+      <div class="section" style="margin-bottom:0"><h3>Topics covered</h3>${o.topics.map((t) => `<div onclick="location.hash='#/lecture/${encodeURIComponent(t.lecture_id)}/topics'" style="cursor:pointer">
+        ${sentenceStatic(t.start, t.name, t.lecture, t.unit)}</div>`).join("") || '<p class="sub">None yet.</p>'}</div>
+    </div>
+    <div style="margin-top:16px">${addMaterialBox(name)}</div>`;
+  wireAddMaterial($("page-subject"), name, () => setTimeout(() => { if (route[0] === "subject") renderSubject(name); }, 1500));
+}
+
+// The subject's material, each kind on its own shelf
+const SHELVES = [["recording", "Recordings", "mic"], ["video", "Videos", "video"],
+                 ["slides", "Slides", "slides"], ["document", "PDF & Word", "doc"]];
+function shelves(items) {
+  if (!items.length) return `<div class="panel empty">${icon("folder")}<div>Nothing in this subject yet – add files below.</div></div>`;
+  return `<div class="panel">` + SHELVES.filter(([kind]) => items.some((l) => l.kind === kind)).map(([kind, label, ic]) => {
+    const list = items.filter((l) => l.kind === kind);
+    return `<div class="shelf-head">${icon(ic)}${label}<span class="n">${list.length}</span></div>` +
+      list.map((l) => `<div class="row" onclick="location.hash='#/lecture/${encodeURIComponent(l.id)}'"><div class="main">
+        <div class="title">${safe(l.title)}</div><div class="meta">${dateLabel(l.created)} · ${lengthLabel(l)}
+        ${l.status === "done" ? ` · ${l.flashcards} flashcards${l.suggested ? ` · <b>${l.suggested} to check</b>` : ""}` : ""}</div></div>
+        ${l.status === "done" ? "" : `<span class="pill ${l.status === "error" ? "err" : ""}">${l.status === "error" ? "Failed" : "Working…"}</span>`}</div>`).join("");
+  }).join("") + `</div>`;
+}
+// Long lists on the subject page show 8 items; "Show all" adds the rest
+let moreLists = [];
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-more]"); if (!b) return;
+  b.outerHTML = moreLists[+b.dataset.more].map((x) => `<div onclick="location.hash='#/lecture/${encodeURIComponent(x.lecture_id)}/transcript/${x.time}'" style="cursor:pointer">
+    ${sentenceStatic(x.time, x.text, x.lecture, x.unit)}</div>`).join("");
+});
+
+function sentenceStatic(t, text, source, unit) {
+  return `<div class="sent"><span class="t">${posLabel(t, unit)}</span><div class="x">${safe(text)}<div class="src">${safe(source)}</div></div></div>`;
+}
+
+
+// =============================================================================
+//  QUIZ  (spaced repetition: ✓ comes back later, ✗ comes back soon)
+// =============================================================================
+// =============================================================================
+//  ADD MATERIAL  (recordings, videos, slides, PDF, Word -> into a subject)
+//  The same box is on the Quiz page (you pick the subject) and on each
+//  Subject page (already filled in).
+// =============================================================================
+const MATERIAL_TYPES = "audio/*,video/*,.pptx,.pdf,.docx,.ppt,.doc";
+
+function addMaterialBox(subject) {
+  return `<div class="panel panel-pad" data-add="box">
+    <div class="panel-title">${icon("upload")}Add material${subject !== undefined ? " to this subject" : ""}</div>
+    <p class="sub" style="margin-top:-6px">Recordings, videos, PowerPoint, PDF or Word. Each file goes into its subject,
+      and its flashcards join that subject's quiz and revision sheet.</p>
+    <div class="add-grid">
+      ${subject === undefined ? `<div class="field"><label>Subject</label>
+        <input type="text" data-add="subject" placeholder="e.g. Project Management" list="subjectList"></div>` : ""}
+      <div class="field"><label>Language (recordings & videos)</label>
+        <select data-add="language">${$("languageInput").innerHTML}</select></div>
+    </div>
+    <label class="switch" style="display:flex;margin-bottom:12px"><input type="checkbox" data-add="keep">
+      Put all its suggested flashcards in my quiz straight away <span class="sub">(otherwise you check them first)</span></label>
+    <div class="drop" data-add="drop">${icon("upload")}<div style="margin-top:6px"><b>Drop files here</b> or click to choose</div>
+      <div class="sub">.mp4 .mp3 .m4a · .pptx · .pdf · .docx</div></div>
+    <input type="file" data-add="files" accept="${MATERIAL_TYPES}" multiple class="hidden">
+    <div class="uplist" data-add="list"></div></div>`;
+}
+
+function wireAddMaterial(page, subject, onAdded) {
+  // Each page has its own box, so look only inside this page
+  const box = page.querySelector('[data-add="box"]'); if (!box) return;
+  const q = (name) => box.querySelector(`[data-add="${name}"]`);
+  drawIcons(box);
+  q("language").value = $("languageInput").value;
+  const send = async (files) => {
+    const subj = subject !== undefined ? subject : q("subject").value.trim();
+    if (!subj && !(await ask({ title: "No subject?", text: "These files will be saved without a subject. Continue?", ok: "Continue" }))) return;
+    let added = 0;
+    for (const f of files) {
+      const row = document.createElement("div");
+      row.innerHTML = `<span>${safe(f.name)}</span><span class="sub">waiting…</span>`;
+      q("list").appendChild(row);
+      const status = row.lastElementChild;
+      const r = await uploadFile(f, { subject: subj === "__none__" ? "" : subj, language: q("language").value,
+                                      keep: q("keep").checked }, (pct) => { status.textContent = `uploading ${pct}%`; });
+      if (r.ok) {
+        added++;
+        status.innerHTML = r.body.document
+          ? `<a href="#/lecture/${encodeURIComponent(r.body.id)}/cards" style="color:var(--accent)">read ✓ – see flashcards</a>`
+          : `<a href="#/lecture/${encodeURIComponent(r.body.id)}" style="color:var(--accent)">saved ✓ – being transcribed</a>`;
+      } else status.innerHTML = `<span style="color:var(--danger)">${safe(r.body.message || "failed")}</span>`;
+    }
+    if (added) { toast(`${added} file${added > 1 ? "s" : ""} added`); poll(); if (onAdded) onAdded(); }
+  };
+  const drop = q("drop");
+  drop.onclick = () => q("files").click();
+  q("files").onchange = () => { send(Array.from(q("files").files)); q("files").value = ""; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); send(Array.from(e.dataTransfer.files)); };
+}
+
+// Sends one file to the laptop app. Resolves to { ok, body }.
+function uploadFile(file, { subject = "", language = "auto", keep = false }, onProgress) {
+  return new Promise((resolve) => {
+    const form = new FormData();
+    form.append("audio", file, file.name);
+    form.append("device", myDevice);
+    form.append("title", file.name.replace(/\.[^.]+$/, ""));
+    form.append("subject", subject);
+    form.append("language", language);
+    form.append("recorded", file.lastModified ? file.lastModified / 1000 : "");
+    if (keep) form.append("keep_cards", "1");
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload");
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(Math.round(e.loaded / e.total * 100)); };
+    xhr.onload = () => { let body = {}; try { body = JSON.parse(xhr.responseText); } catch (e) {}
+                         resolve({ ok: xhr.status === 200, body }); };
+    xhr.onerror = () => resolve({ ok: false, body: { message: "Can't reach the app" } });
+    xhr.send(form);
+  });
+}
+
+async function renderQuizHome() {
+  $("page-quiz").innerHTML = `<div class="page-head"><div><h1>Quiz</h1>
+      <div class="sub">Flashcards you know come back in 1 day, then 3 days, 1 week… Cards you don't know come back soon.</div></div>
+      <button class="btn primary" onclick="document.querySelector('#page-quiz [data-add=box]').scrollIntoView({behavior:'smooth'})">${icon("upload")}Add video or material</button></div>
+    <div id="quizSummary"></div>
+    <div style="margin-top:16px">${addMaterialBox()}</div>`;
+  await fillQuizSummary();
+  wireAddMaterial($("page-quiz"), undefined, fillQuizSummary);       // new files -> the counts update
+}
+
+async function fillQuizSummary() {
+  const [{ subjects }, all] = await Promise.all([api("/api/subjects"), api("/api/quiz")]);
+  $("quizSummary").innerHTML = all.counts.total ? `<div class="cards">
+      <a class="panel scard" href="#/quiz/" style="border-color:var(--accent)"><div class="name">All subjects</div>
+        <div class="sub">${all.counts.due ? all.counts.due + " cards to review" : "Nothing due – well done"}</div>
+        <div class="nums"><div class="num"><b>${all.counts.total}</b><span>cards</span></div><div class="num"><b>${all.counts.learned}</b><span>learned</span></div></div></a>
+      ${subjects.filter((s) => s.quiz.total).map((s) => `<a class="panel scard" href="#/quiz/${encodeURIComponent(s.name)}">
+        <div class="name">${safe(subjectName(s.name))}</div><div class="sub">${s.quiz.due ? s.quiz.due + " cards to review" : "Nothing due"}</div>
+        <div class="nums"><div class="num"><b>${s.quiz.total}</b><span>cards</span></div><div class="num"><b>${s.quiz.learned}</b><span>learned</span></div></div></a>`).join("")}</div>`
+    : `<div class="panel empty">${icon("cards")}<div>No flashcards yet.</div><div class="sub" style="margin-top:6px">Add a file below, or open a lecture → Flashcards to keep suggested cards.</div></div>`;
+}
+
+let quizCards = [], quizIndex = 0, quizRight = 0, quizWrong = 0, quizSubject = "";
+
+async function startQuiz(subject, practiseAll) {
+  quizSubject = subject || "";
+  const data = await api("/api/quiz?subject=" + encodeURIComponent(quizSubject) + (practiseAll ? "&all=1" : ""));
+  quizCards = data.cards; quizIndex = 0; quizRight = 0; quizWrong = 0;
+  const title = quizSubject ? subjectName(quizSubject) : "All subjects";
+  if (!quizCards.length) {
+    $("page-quiz").innerHTML = `<div class="crumb"><a href="#/quiz">Quiz</a> / ${safe(title)}</div><div class="quiz">
+      <div class="panel qcard"><div class="q">${data.counts.total ? "Nothing to review right now" : "No flashcards yet"}</div>
+        <div class="from">${data.counts.total ? `You've reviewed everything that's due. ${data.counts.learned} of ${data.counts.total} cards learned.` : ""}</div></div>
+      ${data.counts.total ? `<div class="qbtns"><a class="btn" href="#/quiz/${encodeURIComponent(quizSubject)}/all">Practise all ${data.counts.total} cards anyway</a></div>` : ""}</div>`;
+    return;
+  }
+  showCard();
+}
+
+function showCard() {
+  const c = quizCards[quizIndex], title = quizSubject ? subjectName(quizSubject) : "All subjects";
+  $("page-quiz").innerHTML = `<div class="crumb"><a href="#/quiz">Quiz</a> / ${safe(title)}</div><div class="quiz">
+    <div class="qprogress"><span>Card ${quizIndex + 1} of ${quizCards.length}</span><span>${quizRight} correct · ${quizWrong} to review</span></div>
+    <div class="bar" style="margin-bottom:14px"><div style="width:${quizIndex / quizCards.length * 100}%"></div></div>
+    <div class="panel qcard"><div class="q">${safe(c.question)}</div><div class="a hidden" id="qa">${safe(c.answer)}</div>
+      <div class="from">${safe(c.lecture)} · ${posLabel(c.time, c.unit)}</div></div>
+    <div class="qbtns" id="qb"><button class="btn primary" id="reveal">Show answer</button></div></div>`;
+  $("reveal").onclick = () => {
+    $("qa").classList.remove("hidden");
+    $("qb").innerHTML = `<button class="btn bad" id="no">${icon("x")}Didn't know</button><button class="btn good" id="yes">${icon("check")}Knew it</button>`;
+    $("yes").onclick = () => answer(true); $("no").onclick = () => answer(false);
+  };
+}
+
+function answer(correct) {
+  const c = quizCards[quizIndex];
+  post("/api/quiz/answer", { key: c.key, correct });
+  if (correct) quizRight++; else { quizWrong++; if (!c.again) quizCards.push(Object.assign({}, c, { again: true })); }
+  quizIndex++;
+  if (quizIndex < quizCards.length) return showCard();
+  $("page-quiz").innerHTML = `<div class="quiz"><div class="panel qcard"><div class="q">Session complete</div>
+      <div class="a" style="color:var(--text)">${quizRight} correct · ${quizWrong} to review</div>
+      <div class="from">Cards you knew come back in a few days. The others come back sooner.</div></div>
+    <div class="qbtns"><button class="btn" onclick="startQuiz(quizSubject)">Review again</button>
+      <a class="btn primary" href="#/quiz">Done</a></div></div>`;
+}
+
+
+// =============================================================================
+//  SETTINGS
+// =============================================================================
+function seenLabel(t) {
+  if (!t) return "not connected since the app started";
+  return Date.now() / 1000 - t < 120 ? "connected now" : "last seen " + new Date(t * 1000).toLocaleString();
+}
+
+async function renderSettings() {
+  const [info, s, d, learned] = await Promise.all([api("/api/info"), api("/api/storage"), api("/api/devices"), api("/api/corrections")]);
+  const learnedRows = Object.entries(learned).flatMap(([subj, book]) => Object.entries(book).map(([wrong, e]) =>
+    `<div class="device" style="justify-content:space-between"><div><div class="name">${safe(wrong)} → ${safe(e.right)}</div>
+       <div class="desc">${safe(subj || "No subject")} · corrected ${e.times}×</div></div>
+     <button class="btn small" data-unlearn="${safe(wrong)}" data-subject="${safe(subj)}">Forget</button></div>`));
+  const seen = seenLabel(info.phone_last_seen);
+  $("page-settings").innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
+    <div class="panel">
+      <div class="set-row" style="border-bottom:none"><div><div class="label">Paired phones</div>
+        <div class="desc">Only this laptop and the phones listed here can use Lecture Notes. Anyone else on the WiFi is refused.</div></div>
+        <button class="btn primary" id="pairBtn">${icon("phone")}Pair a phone</button></div>
+      ${d.devices.length ? d.devices.map((dev) => `<div class="device">${icon("phone")}
+          <div class="main"><div style="font-weight:600">${safe(dev.name)}</div>
+            <div class="desc">Paired ${dateLabel(dev.paired)} · ${seenLabel(dev.last_seen)}</div></div>
+          <button class="btn small danger" data-remove="${safe(dev.id)}" data-name="${safe(dev.name)}">Remove</button></div>`).join("")
+        : `<div class="device"><div class="desc">No phones paired yet.</div></div>`}
+    </div>
+    <div class="panel">
+      <div class="set-row"><div><div class="label">Phone connection</div>
+        <div class="desc">The phone app finds this laptop automatically on the same WiFi. If it doesn't, enter this address in the app (⋮ → Laptop address).</div></div>
+        <div style="text-align:right;white-space:nowrap"><code class="addr">${safe(info.address)}</code><div class="desc">Phone: ${seen}</div></div></div>
+      <div class="set-row"><div><div class="label">Transcription model</div>
+        <div class="desc">Change WHISPER_MODEL in app.py (line 60). large-v3-turbo = best with your NVIDIA card.</div></div>
+        <code class="addr">${safe(info.whisper_model)}</code></div>
+    </div>
+    <div class="panel">
+      <div class="set-row" style="border-bottom:none"><div><div class="label">Learned corrections</div>
+        <div class="desc">When you fix a misheard word in a transcript, the app remembers it for that subject: Whisper is told to
+          expect the right word, and the same mistake is fixed automatically in future lectures.</div></div></div>
+      ${learnedRows.length ? learnedRows.join("") : `<div class="device"><div class="desc">Nothing learned yet – correct a word in any transcript (hover a line → pencil).</div></div>`}
+    </div>
+    <div class="panel">
+      <div class="set-row"><div><div class="label">Backup</div>
+        <div class="desc">One .zip with all your notes, transcripts, flashcards, quiz progress, slides and learned corrections
+          (no recordings or videos, so it stays small). Keep a copy on a USB stick or Google Drive.</div></div>
+        <div style="display:flex;gap:8px;white-space:nowrap">
+          <a class="btn primary" href="/api/backup" download>${icon("download")}Download backup</a>
+          <button class="btn" id="restoreBtn">${icon("upload")}Restore…</button>
+          <input type="file" id="restoreFile" accept=".zip" class="hidden"></div></div>
+    </div>
+    <div class="panel">
+      <div class="set-row"><div><div class="label">Storage</div>
+        <div class="desc">${s.recordings ? `${s.recordings} recording(s) use ${s.audio_mb} MB. Notes and transcripts are tiny and always kept.` : "No audio stored – only notes."}</div></div>
+        <button class="btn" id="freeBtn" ${s.recordings ? "" : "disabled"}>${icon("trash")}Delete finished audio</button></div>
+      <div class="set-row"><div><div class="label">Keep only the sound of videos</div>
+        <div class="desc">After a video is transcribed, the picture is removed and only the sound is kept
+          (a 470 MB lecture becomes about 25 MB). "Transcribe again" still works.
+          ${s.shrinking ? `<b>Shrinking ${s.shrinking} video(s) now…</b>` : s.videos ? `${s.videos} video(s) still full size (${s.videos_mb} MB).` : ""}</div></div>
+        <div style="display:flex;gap:10px;align-items:center">
+          ${s.videos && !s.shrinking ? `<button class="btn small" id="shrinkBtn">Shrink ${s.videos} now</button>` : ""}
+          <input type="checkbox" id="shrinkVideos" ${s.shrink_videos ? "checked" : ""} style="width:20px;height:20px"></div></div>
+      <div class="set-row"><div><div class="label">Delete audio automatically</div>
+        <div class="desc">Remove each recording once its summary is made. You won't be able to transcribe it again.</div></div>
+        <input type="checkbox" id="autoDelete" ${s.auto_delete_audio ? "checked" : ""} style="width:20px;height:20px"></div>
+    </div>`;
+  $("autoDelete").onchange = () => { post("/api/settings", { auto_delete_audio: $("autoDelete").checked }); toast("Saved"); };
+  $("shrinkVideos").onchange = () => { post("/api/settings", { shrink_videos: $("shrinkVideos").checked }); toast("Saved"); };
+  if ($("shrinkBtn")) $("shrinkBtn").onclick = async () => {
+    const yes = await ask({ title: `Shrink ${s.videos} video(s)?`, ok: "Shrink",
+      text: `The picture is removed and only the sound is kept (saves about ${Math.round(s.videos_mb * 0.94)} MB). Notes, flashcards and "Transcribe again" keep working. This takes about half a minute per video.` });
+    if (!yes) return;
+    const r = await post("/api/storage/shrink"); toast(`Shrinking ${r.body.videos} video(s) in the background`);
+    setTimeout(renderSettings, 1500);
+  };
+  $("pairBtn").onclick = () => pairPhone(d.devices.length);
+  $("restoreBtn").onclick = () => $("restoreFile").click();
+  $("restoreFile").onchange = async () => {
+    const file = $("restoreFile").files[0]; $("restoreFile").value = "";
+    if (!file) return;
+    const yes = await ask({ title: "Restore this backup?", ok: "Restore",
+      text: `${file.name}: lectures you don't have yet are added back. Nothing you already have is changed.` });
+    if (!yes) return;
+    const form = new FormData(); form.append("backup", file);
+    const r = await fetch("/api/restore", { method: "POST", body: form });
+    const body = await r.json().catch(() => ({}));
+    if (r.ok) { toast(`Restored ${body.added} lecture(s)${body.skipped ? ` · ${body.skipped} you already had were kept` : ""}`); poll(); }
+    else toast(body.message || "Restore failed");
+  };
+  document.querySelectorAll("[data-unlearn]").forEach((b) => b.onclick = async () => {
+    await post("/api/corrections/remove", { subject: b.dataset.subject, wrong: b.dataset.unlearn });
+    toast("Forgotten – it won't be changed any more"); renderSettings();
+  });
+  document.querySelectorAll("[data-remove]").forEach((b) => b.onclick = async () => {
+    const yes = await ask({ title: `Remove ${b.dataset.name}?`, ok: "Remove", danger: true,
+      text: "This phone will no longer be able to connect. Its saved notes stay on the phone. You can pair it again later." });
+    if (!yes) return;
+    await post(`/api/devices/${b.dataset.remove}/remove`); toast("Phone removed"); renderSettings();
+  });
+  $("freeBtn").onclick = async () => {
+    const yes = await ask({ title: "Delete finished audio?", ok: "Delete audio", danger: true,
+      text: "The recordings of all finished lectures are deleted. Notes, transcripts and flashcards are kept." });
+    if (!yes) return;
+    const r = await post("/api/storage/free"); toast(`Freed ${r.body.freed_mb} MB`); renderSettings();
+  };
+}
+
+
+// Shows a 6-digit code to type into the phone app, and waits until the phone is paired
+async function pairPhone(devicesBefore) {
+  const { code, expires_in } = (await post("/api/pair/new")).body;
+  const end = Date.now() + expires_in * 1000;
+  const form = $("dialogForm");
+  form.innerHTML = `<h2>Pair a phone</h2>
+    <p>On your phone, open Lecture Notes and tap <b>“Pair with laptop”</b> (on the Record tab, or ⋮ menu). Then type this code:</p>
+    <div class="pair-code">${code}</div>
+    <p style="text-align:center" id="pairLeft"></p>
+    <div class="dlg-actions"><button class="btn" value="cancel">Close</button></div>`;
+  const dlg = $("dialog");
+  dlg.onclose = () => { clearInterval(timer); renderSettings(); };
+  dlg.returnValue = ""; dlg.showModal();
+  const timer = setInterval(async () => {
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    $("pairLeft").textContent = left ? `The code works once and expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}.` : "This code has expired. Close and make a new one.";
+    try {
+      const d = await api("/api/devices");
+      if (d.devices.length > devicesBefore) {
+        clearInterval(timer); dlg.close(); toast(`Paired: ${d.devices[d.devices.length - 1].name}`);
+      }
+    } catch (e) {}
+  }, 1500);
+}
+
+
+// =============================================================================
+//  START
+// =============================================================================
+drawIcons();
+poll().then(go);
+setInterval(poll, 3000);
+</script>
+</body>
+</html>

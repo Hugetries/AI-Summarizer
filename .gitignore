@@ -1,0 +1,30 @@
+# ---- Your personal data: never upload these ----
+# recordings, videos, transcripts, notes
+laptop/lectures/
+# the keys that let your phones connect
+laptop/paired_devices.json
+laptop/quiz_progress.json
+laptop/settings.json
+laptop/corrections.json
+laptop/speed.json
+laptop/.installed*
+*.tmp
+LectureNotes-backup-*.zip
+
+# ---- Python ----
+__pycache__/
+*.pyc
+
+# ---- Android Studio / Gradle (made again on every build) ----
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.iml
+
+# ---- Windows / Mac ----
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's look: white top bar, light grey page, indigo accents -->
+    <style name="AppTheme" parent="android:Theme.Material.Light">
+        <item name="android:colorPrimary">#FFFFFF</item>
+        <item name="android:colorPrimaryDark">#F6F7F9</item>
+        <item name="android:colorAccent">#4F46E5</item>
+        <item name="android:statusBarColor">#F6F7F9</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:textColorPrimary">#17181C</item>
+        <item name="android:actionBarStyle">@style/TopBar</item>
+    </style>
+
+    <style name="TopBar" parent="android:Widget.Material.Light.ActionBar.Solid">
+        <item name="android:background">#FFFFFF</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:titleTextStyle">@style/TopBarTitle</item>
+    </style>
+
+    <style name="TopBarTitle" parent="android:TextAppearance.Material.Widget.ActionBar.Title">
+        <item name="android:textColor">#17181C</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- Text styles used on the screens -->
+    <style name="PageTitle">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#17181C</item>
+    </style>
+    <style name="Hint">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">#6B7280</item>
+    </style>
+    <style name="FieldLabel">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">#4B5060</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+    </style>
+    <style name="Field">
+        <item name="android:background">@drawable/field</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">#17181C</item>
+        <item name="android:textColorHint">#9CA3AF</item>
+    </style>
+</resources>

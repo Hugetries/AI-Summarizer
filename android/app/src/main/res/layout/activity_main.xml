@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MAIN SCREEN = three pages + tabs at the bottom:
+     [ Record ]  [ Lectures ]  [ Study ]
+  Only one page is visible at a time (MainActivity.showTab switches them).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/page"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- ========================= PAGE 1: RECORD ========================= -->
+        <ScrollView
+            android:id="@+id/pageRecord"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <!-- "● Connected to laptop" / "● Laptop not found" -->
+                <TextView
+                    android:id="@+id/laptopStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/pill_off"
+                    android:paddingLeft="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingRight="12dp"
+                    android:paddingBottom="6dp"
+                    android:text="Looking for laptop…"
+                    android:textColor="#A16207"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/laptopProblem"
+                    style="@style/Hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    style="@style/PageTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="Record a lecture" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="The summary is made on your laptop when you stop." />
+
+                <!-- Details card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/card"
+                    android:orientation="vertical"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"
+                    android:paddingBottom="16dp">
+
+                    <TextView style="@style/FieldLabel" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="Lecture name" />
+                    <EditText
+                        android:id="@+id/titleInput"
+                        style="@style/Field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="e.g. Week 5 – Normalization"
+                        android:inputType="textCapSentences"
+                        android:singleLine="true" />
+
+                    <TextView style="@style/FieldLabel" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="Subject" />
+                    <AutoCompleteTextView
+                        android:id="@+id/subjectInput"
+                        style="@style/Field"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:completionThreshold="1"
+                        android:hint="e.g. Database"
+                        android:inputType="textCapWords"
+                        android:singleLine="true" />
+
+                    <TextView style="@style/FieldLabel" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:text="Language" />
+                    <Spinner
+                        android:id="@+id/languageInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/field" />
+                </LinearLayout>
+
+                <!-- Big round record button -->
+                <ImageButton
+                    android:id="@+id/recordButton"
+                    android:layout_width="104dp"
+                    android:layout_height="104dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="32dp"
+                    android:background="@drawable/record_round"
+                    android:contentDescription="Start recording"
+                    android:elevation="6dp"
+                    android:padding="30dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_mic" />
+
+                <TextView
+                    android:id="@+id/timerText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:fontFamily="sans-serif-light"
+                    android:gravity="center"
+                    android:text="00:00"
+                    android:textColor="@color/dark"
+                    android:textSize="40sp" />
+
+                <TextView
+                    android:id="@+id/messageText"
+                    style="@style/Hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="Tap the button to start recording" />
+
+                <Button
+                    android:id="@+id/cancelButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/button_outline"
+                    android:paddingLeft="20dp"
+                    android:paddingRight="20dp"
+                    android:text="Discard recording"
+                    android:textAllCaps="false"
+                    android:textColor="#DC2626"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ========================= PAGE 2: LECTURES ========================= -->
+        <ScrollView
+            android:id="@+id/pageLectures"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:id="@+id/listHeading"
+                    style="@style/PageTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Lectures" />
+
+                <!-- Search (works offline: searches the notes saved on the phone) -->
+                <EditText
+                    android:id="@+id/searchInput"
+                    style="@style/Field"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:hint="Search inside every lecture"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:singleLine="true" />
+
+                <!-- Subject filter chips (added in code) -->
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/subjectFilter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <!-- The rows are added by MainActivity.java -->
+                <LinearLayout
+                    android:id="@+id/lectureList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/card"
+                    android:orientation="vertical"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp" />
+
+                <TextView
+                    style="@style/Hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Tip: press and hold a lecture to delete it." />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ========================= PAGE 3: STUDY ========================= -->
+        <ScrollView
+            android:id="@+id/pageStudy"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/studyList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp" />
+        </ScrollView>
+    </FrameLayout>
+
+    <!-- ========================= BOTTOM TABS ========================= -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@drawable/top_line"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tabRecord"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_mic"
+            android:drawablePadding="3dp"
+            android:gravity="center"
+            android:paddingTop="10dp"
+            android:text="Record"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tabLectures"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_list"
+            android:drawablePadding="3dp"
+            android:gravity="center"
+            android:paddingTop="10dp"
+            android:text="Lectures"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tabStudy"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_cards"
+            android:drawablePadding="3dp"
+            android:gravity="center"
+            android:paddingTop="10dp"
+            android:text="Study"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

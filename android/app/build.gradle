@@ -1,0 +1,28 @@
+// The Android app. No extra libraries are used – only what's built into Android.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'my.lecturenotes'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "my.lecturenotes"
+        minSdk 26          // Android 8.0 and newer
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
