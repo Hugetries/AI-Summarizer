@@ -47,10 +47,11 @@ from flask import Flask, send_file, jsonify, render_template, request
 import lecture_summarizer as summarizer   # our code from before
 import document_reader                  # reads slides, PDF and Word files
 import corrections                      # learns from the words you fix
+import ranker                           # trained "is this sentence worth keeping?" model
 
 # Copied a new app.py but not the other files? Say so clearly instead of
 # failing later with a confusing error.
-if getattr(summarizer, "FILE_VERSION", 0) < 5:
+if getattr(summarizer, "FILE_VERSION", 0) < 6:
     print("!" * 70)
     print("  lecture_summarizer.py is an OLD version. Copy the new one into this folder:")
     print("  ", Path(summarizer.__file__).resolve())
@@ -67,7 +68,7 @@ SETTINGS_FILE = Path(__file__).parent / "settings.json"   # your choices, e.g. a
 QUIZ_FILE = Path(__file__).parent / "quiz_progress.json"  # how well you know each flashcard
 DEVICES_FILE = Path(__file__).parent / "paired_devices.json"   # phones allowed to connect
 LANGUAGES = {"auto": None, "en": "en", "ms": "ms"}   # what Whisper should listen for
-SUMMARY_VERSION = 4   # bump when the summary method improves -> old lectures are redone
+SUMMARY_VERSION = 5   # bump when the summary method improves -> old lectures are redone
 PORT = 5000                 # the phone app talks to this
 FIND_PORT = 5001            # the phone shouts "where's the laptop?" on this port
 
@@ -373,6 +374,8 @@ def make_summary(info, pieces):
         info["flashcards"] = sorted(info["flashcards"] + info["suggested_cards"], key=lambda c: c["time"])
         info["suggested_cards"] = []
     info.setdefault("starred", [])
+    info.setdefault("not_useful", [])
+    info["ranker"] = result["ranker"]          # which trained model chose these points (None = TextRank)
     info["summary_version"] = SUMMARY_VERSION
     info["updated"] = time.time()      # the phone sees this changed and downloads the new notes
     write_note_files(info)
@@ -879,6 +882,29 @@ def star_sentence(lecture_id):
     else:
         starred.append([float(data.get("time", 0)), text])
         starred.sort(key=lambda item: item[0])          # keep them in lecture order
+    info["updated"] = time.time()
+    save_info(info)
+    return send_lecture(info)
+
+
+@app.route("/api/lecture/<lecture_id>/not_useful", methods=["POST"])
+def mark_not_useful(lecture_id):
+    """Mark or un-mark a summary point as not useful (teaches train.py what to leave out).
+    Body: {"time": 12.5, "text": "the sentence"}"""
+    info = finished_lecture(lecture_id)
+    if info is None:
+        return jsonify({"ok": False, "message": "Lecture not ready"}), 404
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text", "")).strip()
+    if not text:
+        return jsonify({"ok": False}), 400
+    marked = info.setdefault("not_useful", [])
+    existing = [item for item in marked if item[1] == text]
+    if existing:
+        marked.remove(existing[0])
+    else:
+        marked.append([float(data.get("time", 0)), text])
+        marked.sort(key=lambda item: item[0])
     info["updated"] = time.time()
     save_info(info)
     return send_lecture(info)
@@ -1549,9 +1575,10 @@ if __name__ == "__main__":
     # This runs in the background so the app opens straight away, and one
     # broken lecture can never stop the app from starting.
     def improve_old_summaries():
+        trained = ranker.model_id(ranker.load_model())     # new model from train.py -> remake with it
         for listed in all_lectures():
             if listed["status"] == "done" and listed.get("transcript") \
-                    and listed.get("summary_version", 1) < SUMMARY_VERSION:
+                    and (listed.get("summary_version", 1) < SUMMARY_VERSION or listed.get("ranker") != trained):
                 info = load_info(listed["id"])          # a private copy we may change
                 if info is None:
                     continue

@@ -157,6 +157,9 @@
   .icon-btn:hover { color: var(--text); background: #eef0f3; }
   .icon-btn.on { color: #d99a00; }
   .icon-btn.on svg.i { fill: #f5b301; stroke: #d99a00; }
+  .icon-btn.nope.on { color: #c62828; }
+  .icon-btn.nope.on svg.i { fill: none; stroke: #c62828; }
+  .sent.dim .x { color: var(--faint); text-decoration: line-through; }
   .sent .edit { visibility: hidden; }
   .fc .tools { display: flex; gap: 6px; margin-top: 10px; }
   .fc.suggested { border-style: dashed; background: #fafbfc; }
@@ -745,14 +748,17 @@ async function cardDialog(title, question, answer, text = "") {
 }
 
 function isStarred(text) { return (current.starred || []).some((s) => s[1] === text); }
+function isNotUseful(text) { return (current.not_useful || []).some((s) => s[1] === text); }
 
 function sentence(t, text, opts = {}) {
   const star = opts.noStar ? "" : `<button class="icon-btn ${isStarred(text) ? "on" : ""}" title="${isStarred(text) ? "Remove highlight" : "Highlight"}" data-star>${icon("star")}</button>`;
   const edit = opts.edit !== undefined ? `<button class="icon-btn edit" title="Correct this line" data-edit="${opts.edit}">${icon("edit")}</button>` : "";
   const src = opts.source ? `<div class="src">${safe(opts.source)}</div>` : "";
   const card = opts.noStar ? "" : `<button class="icon-btn edit" title="Make a flashcard from this line" data-card>${icon("cards")}</button>`;
-  return `<div class="sent" data-time="${t}" data-text="${safe(text)}"><span class="t">${posLabel(t, current && current.unit)}</span>
-    <div class="x">${safe(text)}${src}</div>${card}${edit}${star}</div>`;
+  const nopeOn = opts.notUseful && isNotUseful(text);
+  const nope = opts.notUseful ? `<button class="icon-btn nope ${nopeOn ? "on" : ""}" title="${nopeOn ? "Undo – it is useful" : "Not useful (the summary learns from this)"}" data-nope>${icon("x")}</button>` : "";
+  return `<div class="sent ${nopeOn ? "dim" : ""}" data-time="${t}" data-text="${safe(text)}"><span class="t">${posLabel(t, current && current.unit)}</span>
+    <div class="x">${safe(text)}${src}</div>${card}${edit}${nope}${star}</div>`;
 }
 
 function renderLecture(jumpTo) {
@@ -807,7 +813,7 @@ function tabBody(tab) {
   const l = current;
   if (tab === "summary") {
     return (l.keywords.length ? `<div class="section"><h3>Keywords</h3><div class="chips">${l.keywords.map((k) => `<span>${safe(k)}</span>`).join("")}</div></div>` : "") +
-      `<div class="section"><h3>Summary</h3>${l.summary.map(([t, s]) => sentence(t, s)).join("")}</div>` +
+      `<div class="section"><h3>Summary</h3>${l.summary.map(([t, s]) => sentence(t, s, { notUseful: true })).join("")}</div>` +
       (l.flagged.length ? `<div class="section"><h3>The lecturer said these are important</h3>${l.flagged.map(([t, s]) => sentence(t, s)).join("")}</div>` : "") +
       `<div class="section"><h3>My highlights</h3>${(l.starred || []).length ? l.starred.map(([t, s]) => sentence(t, s)).join("")
         : `<p class="sub">Click the ☆ next to any sentence to keep it here.</p>`}</div>`;
@@ -860,6 +866,11 @@ function wireLecture() {
     const row = b.closest(".sent");
     const r = await post(`/api/lecture/${current.id}/star`, { time: parseFloat(row.dataset.time), text: row.dataset.text });
     if (r.ok) { current = r.body; renderLecture(); toast(isStarred(row.dataset.text) ? "Added to highlights" : "Removed from highlights"); }
+  });
+  page.querySelectorAll("[data-nope]").forEach((b) => b.onclick = async () => {
+    const row = b.closest(".sent");
+    const r = await post(`/api/lecture/${current.id}/not_useful`, { time: parseFloat(row.dataset.time), text: row.dataset.text });
+    if (r.ok) { current = r.body; renderLecture(); toast(isNotUseful(row.dataset.text) ? "Marked not useful – run train.py to teach the summary" : "Marked useful again"); }
   });
   page.querySelectorAll("[data-edit]").forEach((b) => b.onclick = async () => {
     const index = parseInt(b.dataset.edit, 10), old = current.transcript[index][1];

@@ -35,7 +35,7 @@
 
 # Raised whenever this file changes in a way app.py depends on. app.py checks
 # it at startup and warns you if you copied a new app.py but not this file.
-FILE_VERSION = 5
+FILE_VERSION = 6
 
 import argparse      # reads the options you type, e.g. --record lecture.wav
 import threading     # lets two things happen at once (live preview + lecture)
@@ -48,6 +48,8 @@ from collections import Counter   # counts things, e.g. how many times a word ap
 from pathlib import Path          # makes working with file names easy
 
 import numpy as np   # fast maths with lists of numbers (tables/matrices)
+
+import ranker        # the machine-learning part: sentence meanings + trained classifier
 
 
 # =============================================================================
@@ -531,7 +533,7 @@ def rank_sentences(table):
     We repeat the voting 50 times so the scores settle down.
     """
     # similarity[i][j] = how alike sentence i and sentence j are (0 to 1)
-    similarity = table @ table.T
+    similarity = np.clip(table @ table.T, 0, None)   # meanings can be "opposite" (<0): no negative votes
     np.fill_diagonal(similarity, 0)          # a sentence can't vote for itself
 
     # Each sentence shares out its votes, so every row adds up to 1
@@ -555,18 +557,17 @@ ADMIN_WORDS = {"login", "log", "microsoft", "account", "teams", "attendance", "w
                "join", "joining", "online", "assessment", "marks", "grade", "dialect", "attire"}
 
 
-def summarize(pieces, how_many_sentences=None, how_many_keywords=15):
-    """Runs the whole Step 3 and returns keywords, summary and flagged points."""
-
+def analyse(pieces):
+    """
+    Everything the summary needs to know about each sentence. Shared with
+    train.py, so the model is trained on exactly the numbers the app uses.
+    Returns None for an empty transcript.
+    """
     # 3a. Split the transcript into sentences
     sentences = make_sentences(pieces)
     if len(sentences) == 0:
-        return {"keywords": [], "summary": [], "flagged": [], "sections": [], "flashcards": []}
-
-    # Longer lecture = longer summary: about one sentence per 5 minutes (8 to 25)
-    if how_many_sentences is None:
-        minutes = (pieces[-1][0] if pieces else 0) / 60
-        how_many_sentences = max(8, min(25, round(minutes / 5)))
+        return None
+    count = len(sentences)
 
     # 3b. Get the useful words in each sentence
     sentence_words = []
@@ -577,17 +578,21 @@ def summarize(pieces, how_many_sentences=None, how_many_keywords=15):
     weight = score_words(sentence_words)
     word_list = sorted(weight.keys())
     table = sentence_to_numbers(sentence_words, word_list, weight)
-    scores = rank_sentences(table)
+    textrank = rank_sentences(table)
+    scores = textrank.copy()
 
     # 3c+. Teaching beats admin: fewer points for classroom-admin sentences,
     #      more for sentences that explain or define something
+    admin_counts, is_definition = [], []
     for i, (time, sentence) in enumerate(sentences):
         lowered = sentence.lower()
         words = re.findall(r"[a-z']+", lowered)
-        if sum(1 for w in words if w in ADMIN_WORDS) >= 2:
+        admin_counts.append(sum(1 for w in words if w in ADMIN_WORDS))
+        is_definition.append(bool(any(compiled.match(sentence) for compiled, _ in COMPILED_PATTERNS)
+                                  or re.search(r"\b(is|are) (a|an|the|called|known as)\b", lowered)))
+        if admin_counts[i] >= 2:
             scores[i] *= 0.5
-        if any(compiled.match(sentence) for compiled, _ in COMPILED_PATTERNS) \
-                or re.search(r"\b(is|are) (a|an|the|called|known as)\b", lowered):
+        if is_definition[i]:
             scores[i] *= 1.3
 
     # 3d. Extra points when the lecturer says "important", "exam", etc.
@@ -604,13 +609,80 @@ def summarize(pieces, how_many_sentences=None, how_many_keywords=15):
             scores[target] = scores[target] * 1.5
             flagged_positions.add(target)
 
+    # 3f (early). Keywords = words used at least twice that are also "special"
+    times_used = Counter()
+    for words in sentence_words:
+        times_used.update(words)
+    keyword_score = {}
+    for word, used in times_used.items():
+        if used >= 2 and word not in ADMIN_WORDS:
+            keyword_score[word] = used * weight[word]
+    keyword_roots = sorted(keyword_score, key=keyword_score.get, reverse=True)
+
+    # 3g (ML). Sentence meanings (None if the embedding model isn't available)
+    embeddings = ranker.embed([s for _, s in sentences])
+
+    # The numbers the classifier looks at – same order as ranker.FEATURES
+    top_keywords = set(keyword_roots[:15])
+    if embeddings is not None:
+        centre = embeddings.mean(axis=0)
+        centrality = embeddings @ (centre / max(np.linalg.norm(centre), 1e-9))
+        embed_rank = rank_sentences(embeddings) * count
+    else:
+        centrality = embed_rank = np.zeros(count)
+    features = np.array([[
+        textrank[i] * count,
+        float(np.mean([weight[w] for w in words])) if words else 0.0,
+        i / max(count - 1, 1),
+        math.log1p(len(words)),
+        min(admin_counts[i], 3),
+        float(is_definition[i]),
+        float(i in flagged_positions),
+        len(set(words) & top_keywords) / len(words) if words else 0.0,
+        float(centrality[i]),
+        float(embed_rank[i]),
+    ] for i, words in enumerate(sentence_words)])
+
+    return {"sentences": sentences, "sentence_words": sentence_words, "weight": weight,
+            "table": table, "rule_scores": scores, "flagged_positions": flagged_positions,
+            "keyword_roots": keyword_roots, "times_used": times_used,
+            "embeddings": embeddings, "features": features}
+
+
+def summarize(pieces, how_many_sentences=None, how_many_keywords=15):
+    """Runs the whole Step 3 and returns keywords, summary and flagged points."""
+    a = analyse(pieces)
+    if a is None:
+        return {"keywords": [], "summary": [], "flagged": [], "sections": [], "flashcards": [], "ranker": None}
+    sentences, sentence_words, weight = a["sentences"], a["sentence_words"], a["weight"]
+    flagged_positions, times_used = a["flagged_positions"], a["times_used"]
+
+    # Longer lecture = longer summary: about one sentence per 5 minutes (8 to 25)
+    if how_many_sentences is None:
+        minutes = (pieces[-1][0] if pieces else 0) / 60
+        how_many_sentences = max(8, min(25, round(minutes / 5)))
+
+    # Trained on your highlights? Let the classifier choose. Otherwise TextRank + rules.
+    model = ranker.load_model()
+    if model and model.get("uses_embeddings") and a["embeddings"] is None:
+        model = None                     # it needs meanings we couldn't compute today
+    scores = ranker.predict(model, a["features"]) if model else a["rule_scores"]
+
     flagged = []
     for i in sorted(flagged_positions):
         flagged.append(sentences[i])
 
     # 3e. Pick the best sentences, then put them back in the order they were said
     best_first = np.argsort(scores)[::-1]                 # positions, highest score first
-    chosen = sorted(best_first[:how_many_sentences])      # top ones, back in time order
+    # Skip near-repeats: lecturers say the same definition twice, and both copies score the same
+    meaning = a["embeddings"] if a["embeddings"] is not None else a["table"]
+    picked = []
+    for i in best_first:
+        if len(picked) == how_many_sentences:
+            break
+        if not picked or float(np.max(meaning[picked] @ meaning[i])) < DUPLICATE_SIMILARITY:
+            picked.append(i)
+    chosen = sorted(picked)                               # top ones, back in time order
     summary = []
     for i in chosen:
         # Sentences right next to each other (often one thought cut in two) become one point
@@ -621,21 +693,14 @@ def summarize(pieces, how_many_sentences=None, how_many_keywords=15):
         else:
             summary.append(sentences[i])
 
-    # 3f. Keywords = words used at least twice that are also "special"
-    times_used = Counter()
-    for words in sentence_words:
-        times_used.update(words)
-
-    keyword_score = {}
-    for word, count in times_used.items():
-        if count >= 2 and word not in ADMIN_WORDS:
-            keyword_score[word] = count * weight[word]
-    keywords = sorted(keyword_score, key=keyword_score.get, reverse=True)
-    keyword_roots = keywords[:how_many_keywords]
+    # 3f. Keywords (worked out in analyse)
+    keyword_roots = a["keyword_roots"][:how_many_keywords]
     keywords = [nice_form(root, sentences) for root in keyword_roots]
 
-    # 3g. Split the lecture into topics, each with its own mini-summary
-    sections = split_into_topics(sentences, sentence_words, table, scores, weight)
+    # 3g. Split the lecture into topics, each with its own mini-summary.
+    #     Meanings find topic changes even when the lecturer switches words.
+    meaning = a["embeddings"] if a["embeddings"] is not None else a["table"]
+    sections = split_into_topics(sentences, sentence_words, meaning, scores, weight)
 
     # 3h. Flashcards from sentences like "X is defined as Y" / "A program is a ..."
     key_terms = set(sorted(weight, key=lambda w: times_used.get(w, 0) * weight[w], reverse=True)[:40])
@@ -656,7 +721,7 @@ def summarize(pieces, how_many_sentences=None, how_many_keywords=15):
         topic["points"] = [(t, clean_sentence(s)) for t, s in topic["points"]]
 
     return {"keywords": keywords, "summary": summary, "flagged": flagged,
-            "sections": sections, "flashcards": flashcards}
+            "sections": sections, "flashcards": flashcards, "ranker": ranker.model_id(model)}
 
 
 def make_blank_cards(summary, keyword_roots, limit=15):
@@ -722,6 +787,7 @@ def nice_form(root, sentences):
 # -----------------------------------------------------------------------------
 
 WINDOW = 4                 # sentences on each side to compare
+DUPLICATE_SIMILARITY = 0.9 # summary points this alike (0-1) count as the same point
 MIN_SENTENCES_PER_TOPIC = 8
 
 
