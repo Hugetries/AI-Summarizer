@@ -7,6 +7,7 @@ laptop/quiz_progress.json
 laptop/settings.json
 laptop/corrections.json
 laptop/speed.json
+laptop/ranker.json
 laptop/.installed*
 *.tmp
 LectureNotes-backup-*.zip
