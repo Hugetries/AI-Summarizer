@@ -674,7 +674,15 @@ def summarize(pieces, how_many_sentences=None, how_many_keywords=15):
 
     # 3e. Pick the best sentences, then put them back in the order they were said
     best_first = np.argsort(scores)[::-1]                 # positions, highest score first
-    chosen = sorted(best_first[:how_many_sentences])      # top ones, back in time order
+    # Skip near-repeats: lecturers say the same definition twice, and both copies score the same
+    meaning = a["embeddings"] if a["embeddings"] is not None else a["table"]
+    picked = []
+    for i in best_first:
+        if len(picked) == how_many_sentences:
+            break
+        if not picked or float(np.max(meaning[picked] @ meaning[i])) < DUPLICATE_SIMILARITY:
+            picked.append(i)
+    chosen = sorted(picked)                               # top ones, back in time order
     summary = []
     for i in chosen:
         # Sentences right next to each other (often one thought cut in two) become one point
@@ -779,6 +787,7 @@ def nice_form(root, sentences):
 # -----------------------------------------------------------------------------
 
 WINDOW = 4                 # sentences on each side to compare
+DUPLICATE_SIMILARITY = 0.9 # summary points this alike (0-1) count as the same point
 MIN_SENTENCES_PER_TOPIC = 8
 
 

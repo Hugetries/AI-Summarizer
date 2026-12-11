@@ -128,6 +128,7 @@ class Training(unittest.TestCase):
             self.assertEqual(result["ranker"], model["trained"])
             hits = sum(("defined as" in s or " is a" in s) for _, s in result["summary"])
             self.assertGreaterEqual(hits / len(result["summary"]), 0.5)
+            self.assertEqual(len({s for _, s in result["summary"]}), len(result["summary"]), "repeated point")
 
     def test_model_needing_embeddings_falls_back_without_them(self):
         model = {"features": ranker.FEATURES, "uses_embeddings": True, "trained": "x",

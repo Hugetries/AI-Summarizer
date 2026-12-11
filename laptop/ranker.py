@@ -54,10 +54,16 @@ def _load_embedder():
                 import onnxruntime
                 from huggingface_hub import hf_hub_download
                 from tokenizers import Tokenizer
-                tokenizer = Tokenizer.from_file(hf_hub_download(EMBED_MODEL, "tokenizer.json"))
+
+                def fetch(name):   # cached copy first: no internet call on every start
+                    try:
+                        return hf_hub_download(EMBED_MODEL, name, local_files_only=True)
+                    except Exception:
+                        return hf_hub_download(EMBED_MODEL, name)
+                tokenizer = Tokenizer.from_file(fetch("tokenizer.json"))
                 tokenizer.enable_truncation(max_length=256)
                 tokenizer.enable_padding()
-                session = onnxruntime.InferenceSession(hf_hub_download(EMBED_MODEL, "onnx/model.onnx"),
+                session = onnxruntime.InferenceSession(fetch("onnx/model.onnx"),
                                                        providers=["CPUExecutionProvider"])
                 _embedder = (tokenizer, session)
             except Exception as error:   # offline on first run, missing package...: keep working without
